@@ -1,16 +1,32 @@
 <template>
-  <div v-if="show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+  <div
+    v-if="show"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    @keydown.esc="$emit('close')"
+  >
+    <div
+      ref="dialogRef"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="payment-modal-title"
+      tabindex="-1"
+      class="bg-white rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-100 transform transition-all animate-in fade-in zoom-in-95 duration-200 focus:outline-hidden"
+    >
       <!-- Header -->
       <div class="px-6 py-4 border-b border-slate-100 bg-emerald-50/70 flex items-center justify-between">
-        <div class="flex items-center gap-2 text-emerald-800 font-bold text-base">
-          <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <h2 id="payment-modal-title" class="flex items-center gap-2 text-emerald-800 font-bold text-base">
+          <svg class="w-5 h-5 text-emerald-600" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
           </svg>
           Proses Pembayaran Reimbursement
-        </div>
-        <button @click="$emit('close')" class="text-slate-400 hover:text-slate-600 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        </h2>
+        <button
+          type="button"
+          @click="$emit('close')"
+          aria-label="Tutup modal pembayaran"
+          class="text-slate-600 hover:text-slate-800 p-1 rounded-lg transition"
+        >
+          <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
@@ -21,21 +37,22 @@
         <!-- Summary Box -->
         <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
           <div>
-            <p class="text-xs text-slate-500 font-medium">Nomor Klaim</p>
+            <p class="text-xs text-slate-600 font-medium">Nomor Klaim</p>
             <p class="text-sm font-bold text-slate-800">{{ claim.claim_number }}</p>
           </div>
           <div class="text-right">
-            <p class="text-xs text-slate-500 font-medium">Total Disetujui</p>
-            <p class="text-base font-extrabold text-emerald-600">Rp {{ formatNumber(claim.total_amount) }}</p>
+            <p class="text-xs text-slate-600 font-medium">Total Disetujui</p>
+            <p class="text-base font-extrabold text-emerald-700">Rp {{ formatNumber(claim.total_amount) }}</p>
           </div>
         </div>
 
         <!-- Nominal Transfer -->
         <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Nominal Transfer (Rp) <span class="text-rose-500">*</span>
+          <label for="pay-amount" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            Nominal Transfer (Rp) <span class="text-rose-600">*</span>
           </label>
           <input
+            id="pay-amount"
             v-model.number="form.amount"
             type="number"
             min="1"
@@ -43,18 +60,19 @@
             required
             class="w-full text-base font-semibold rounded-xl border border-slate-200 p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
           />
-          <p v-if="form.amount > claim.total_amount" class="text-xs text-rose-600 mt-1 font-medium">
+          <p v-if="form.amount > claim.total_amount" role="alert" class="text-xs text-rose-600 mt-1 font-medium">
             Nominal tidak boleh melebihi total klaim yang disetujui.
           </p>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <!-- Bank -->
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Nama Bank <span class="text-rose-500">*</span>
+            <label for="pay-bank" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Nama Bank <span class="text-rose-600">*</span>
             </label>
             <input
+              id="pay-bank"
               v-model="form.bank_name"
               type="text"
               placeholder="Contoh: BCA / Mandiri"
@@ -65,10 +83,11 @@
 
           <!-- Tanggal Transfer -->
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Tanggal Transfer <span class="text-rose-500">*</span>
+            <label for="pay-date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Tanggal Transfer <span class="text-rose-600">*</span>
             </label>
             <input
+              id="pay-date"
               v-model="form.payment_date"
               type="date"
               required
@@ -77,13 +96,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <!-- Nomor Rekening -->
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              No. Rekening Tujuan <span class="text-rose-500">*</span>
+            <label for="pay-account-number" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              No. Rekening Tujuan <span class="text-rose-600">*</span>
             </label>
             <input
+              id="pay-account-number"
               v-model="form.account_number"
               type="text"
               placeholder="Contoh: 1234567890"
@@ -94,10 +114,11 @@
 
           <!-- Nama Pemilik Rekening -->
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Atas Nama Rekening <span class="text-rose-500">*</span>
+            <label for="pay-account-name" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Atas Nama Rekening <span class="text-rose-600">*</span>
             </label>
             <input
+              id="pay-account-name"
               v-model="form.account_name"
               type="text"
               placeholder="Nama sesuai buku tabungan"
@@ -109,10 +130,11 @@
 
         <!-- No Referensi Transfer -->
         <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          <label for="pay-ref" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
             Nomor Referensi / ID Transaksi Bank (Opsional)
           </label>
           <input
+            id="pay-ref"
             v-model="form.reference_number"
             type="text"
             placeholder="Contoh: TRX-202610-09887"
@@ -122,31 +144,32 @@
 
         <!-- Finalized Status Check -->
         <div class="pt-2">
-          <label class="flex items-center gap-2 cursor-pointer select-none">
+          <label for="pay-is-final" class="flex items-center gap-2 cursor-pointer select-none">
             <input
+              id="pay-is-final"
               v-model="form.is_final"
               type="checkbox"
               class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
             />
             <span class="text-xs font-semibold text-slate-700">
-              Tandai pembayaran telah selesai (Status klaim berubah menjadi <span class="text-emerald-600 font-bold">PAID</span>)
+              Tandai pembayaran telah selesai (Status klaim berubah menjadi <span class="text-emerald-700 font-bold">PAID</span>)
             </span>
           </label>
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
           <button
             type="button"
             @click="$emit('close')"
-            class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+            class="min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
             :disabled="loading || form.amount > claim.total_amount"
-            class="px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-200 transition flex items-center gap-2 disabled:opacity-50"
+            class="min-h-[44px] sm:min-h-0 px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-200 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             <svg v-if="loading" class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -161,7 +184,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue';
+import { nextTick, onMounted, reactive, ref } from 'vue';
 
 const props = defineProps({
   show: Boolean,
@@ -174,6 +197,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'confirm']);
 
 const loading = ref(false);
+const dialogRef = ref(null);
 
 const form = reactive({
   amount: props.claim?.total_amount || 0,
@@ -186,7 +210,7 @@ const form = reactive({
   idempotency_key: 'PAY-' + Math.random().toString(36).substring(2, 12).toUpperCase(),
 });
 
-onMounted(() => {
+onMounted(async () => {
   if (props.claim?.payment) {
     form.amount = props.claim.payment.amount;
     form.bank_name = props.claim.payment.bank_name;
@@ -194,6 +218,8 @@ onMounted(() => {
     form.account_name = props.claim.payment.bank_account_name;
     form.reference_number = props.claim.payment.transfer_reference || '';
   }
+  await nextTick();
+  dialogRef.value?.querySelector('input, button')?.focus();
 });
 
 function formatNumber(num) {

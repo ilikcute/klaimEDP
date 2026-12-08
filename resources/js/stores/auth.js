@@ -34,10 +34,6 @@ export const useAuthStore = defineStore('auth', {
             }
         },
 
-        async demoLogin(roleEmail) {
-            return this.login(roleEmail, 'password');
-        },
-
         async logout() {
             try {
                 if (this.token) {

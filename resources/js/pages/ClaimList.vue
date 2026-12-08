@@ -3,17 +3,17 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <h2 class="text-xl font-black text-slate-900 tracking-tight">
+        <h1 class="text-xl font-black text-slate-900 tracking-tight">
           Daftar Klaim Reimbursement
-        </h2>
-        <p class="text-xs text-slate-500 mt-0.5">
+        </h1>
+        <p class="text-xs text-slate-600 mt-0.5">
           Rekap seluruh pengajuan klaim operasional, BBM, tol, dan kesehatan
         </p>
       </div>
 
       <router-link
         to="/claims/create"
-        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition self-start sm:self-auto"
+        class="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition whitespace-nowrap shrink-0"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
@@ -23,52 +23,56 @@
     </div>
 
     <!-- Quick Status / Role Info & Tab Bar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
         <button
+          type="button"
           @click="setTab('ALL')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0"
-          :class="activeTab === 'ALL' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition text-center whitespace-nowrap cursor-pointer"
+          :class="activeTab === 'ALL' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
         >
           Semua Klaim
         </button>
         <button
+          type="button"
           @click="setTab('PENDING')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1.5"
+          class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           :class="activeTab === 'PENDING' ? 'bg-amber-500 text-white shadow-xs' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/60'"
         >
           <span>⚡ Perlu Tindakan Saya</span>
         </button>
         <button
+          type="button"
           @click="setTab('COMPLETED')"
-          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0"
-          :class="activeTab === 'COMPLETED' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition text-center whitespace-nowrap cursor-pointer"
+          :class="activeTab === 'COMPLETED' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
         >
           Selesai (Paid)
         </button>
       </div>
 
-      <div class="text-[11px] text-slate-500 flex items-center gap-1.5 self-end sm:self-auto">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span>Login: <strong class="text-slate-800">{{ authStore.user?.name }}</strong> ({{ authStore.primaryRole }})</span>
+      <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-1.5 self-start lg:self-auto min-w-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span>
+        <span class="truncate">Login: <strong class="text-slate-800">{{ authStore.user?.name }}</strong> ({{ authStore.primaryRole }})</span>
       </div>
     </div>
 
     <!-- Filters Bar -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <!-- Search -->
         <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Pencarian</label>
+          <label for="claims-search" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Pencarian</label>
           <div class="relative">
             <input
+              id="claims-search"
               v-model="filters.search"
               @input="debouncedFetch"
               type="text"
               placeholder="No. klaim / nama / keterangan..."
               class="w-full text-xs rounded-xl border border-slate-200 pl-8 pr-3 py-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
             />
-            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
@@ -76,8 +80,9 @@
 
         <!-- Claim Type Filter -->
         <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Jenis Klaim</label>
+          <label for="claims-type" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Jenis Klaim</label>
           <select
+            id="claims-type"
             v-model="filters.claim_type"
             @change="fetchClaims"
             class="w-full text-xs rounded-xl border border-slate-200 p-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
@@ -91,8 +96,9 @@
 
         <!-- Status Filter -->
         <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Status Workflow</label>
+          <label for="claims-status" class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Status Workflow</label>
           <select
+            id="claims-status"
             v-model="filters.status"
             @change="fetchClaims"
             class="w-full text-xs rounded-xl border border-slate-200 p-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
@@ -117,7 +123,7 @@
         <div class="flex items-end">
           <button
             @click="resetFilters"
-            class="w-full py-2 px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+            class="w-full min-h-[44px] sm:min-h-0 py-2 px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
           >
             Reset Filter
           </button>
@@ -126,29 +132,43 @@
     </div>
 
     <!-- Desktop Data Table -->
-    <div class="hidden md:block bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="hidden lg:block bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
       <table class="w-full text-left text-xs">
-        <thead class="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+        <thead class="bg-slate-50/80 border-b border-slate-200/80 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
           <tr>
-            <th @click="toggleSort('claim_number')" class="py-3.5 px-5 cursor-pointer hover:text-indigo-600 transition select-none">
-              <div class="flex items-center gap-1.5">
+            <th
+              class="py-3.5 px-5"
+              :aria-sort="filters.sort_by === 'claim_number' ? (filters.sort_order === 'asc' ? 'ascending' : 'descending') : 'none'"
+            >
+              <button
+                type="button"
+                @click="toggleSort('claim_number')"
+                class="flex items-center gap-1.5 hover:text-indigo-600 transition uppercase font-bold text-left cursor-pointer"
+              >
                 <span>No. Klaim</span>
-                <span class="text-indigo-600 font-extrabold text-[10px]">
+                <span class="text-indigo-600 font-extrabold text-[10px]" aria-hidden="true">
                   {{ filters.sort_by === 'claim_number' && filters.sort_order === 'asc' ? '▲ (Asc)' : (filters.sort_by === 'claim_number' ? '▼ (Desc)' : '↕') }}
                 </span>
-              </div>
+              </button>
             </th>
             <th class="py-3.5 px-4">Tanggal</th>
             <th class="py-3.5 px-4">Requester</th>
             <th class="py-3.5 px-4">Jenis</th>
             <th class="py-3.5 px-4">Detail BBM (KM & Liter)</th>
-            <th @click="toggleSort('total_amount')" class="py-3.5 px-4 cursor-pointer hover:text-indigo-600 transition select-none">
-              <div class="flex items-center gap-1.5">
+            <th
+              class="py-3.5 px-4"
+              :aria-sort="filters.sort_by === 'total_amount' ? (filters.sort_order === 'asc' ? 'ascending' : 'descending') : 'none'"
+            >
+              <button
+                type="button"
+                @click="toggleSort('total_amount')"
+                class="flex items-center gap-1.5 hover:text-indigo-600 transition uppercase font-bold text-left cursor-pointer"
+              >
                 <span>Total Rupiah</span>
-                <span v-if="filters.sort_by === 'total_amount'" class="text-indigo-600 font-extrabold text-[10px]">
+                <span v-if="filters.sort_by === 'total_amount'" class="text-indigo-600 font-extrabold text-[10px]" aria-hidden="true">
                   {{ filters.sort_order === 'asc' ? '▲' : '▼' }}
                 </span>
-              </div>
+              </button>
             </th>
             <th class="py-3.5 px-4">Status Workflow</th>
             <th class="py-3.5 px-6 text-right">Aksi</th>
@@ -216,8 +236,8 @@
                     ⛽ {{ (c.bbm_detail || c.bbmDetail).fuel_liter }} Liter
                   </span>
                 </div>
-                <div class="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono">
-                  <span>Rasio: <strong :class="Number((c.bbm_detail || c.bbmDetail).variance_km_per_liter) >= 0 ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'">{{ (c.bbm_detail || c.bbmDetail).actual_km_per_liter }} KM/L</strong></span>
+                <div class="flex items-center gap-1.5 text-[10px] text-slate-600 font-mono">
+                  <span>Rasio: <strong :class="(c.bbm_detail || c.bbmDetail).compliance_status === 'COMPLIANT' ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'">{{ (c.bbm_detail || c.bbmDetail).actual_km_per_liter }} KM/L</strong></span>
                   <span v-if="(c.bbm_detail || c.bbmDetail).last_odometer_km != null && (c.bbm_detail || c.bbmDetail).current_odometer_km != null" class="text-slate-400">
                     ({{ (c.bbm_detail || c.bbmDetail).last_odometer_km }}→{{ (c.bbm_detail || c.bbmDetail).current_odometer_km }})
                   </span>
@@ -250,10 +270,11 @@
                 <router-link
                   :to="`/claims/${c.id}/print`"
                   target="_blank"
-                  class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200/80 transition inline-flex items-center shadow-2xs"
+                  class="p-2 rounded-xl text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200/80 transition inline-flex items-center shadow-2xs"
                   title="Cetak Form Rekap & Lampiran Nota"
+                  :aria-label="`Cetak form rekap klaim ${c.claim_number}`"
                 >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                   </svg>
                 </router-link>
@@ -271,41 +292,15 @@
           </tr>
         </tbody>
       </table>
-
-      <!-- Desktop Pagination -->
-      <div v-if="pagination.total > 0" class="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <div>
-          Menampilkan <strong class="text-slate-800">{{ claims.length }}</strong> dari <strong class="text-slate-800">{{ pagination.total }}</strong> klaim
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            :disabled="pagination.current_page === 1"
-            @click="changePage(pagination.current_page - 1)"
-            class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition font-medium"
-          >
-            ← Sebelumnya
-          </button>
-          <span class="font-bold text-slate-700">
-            Hal {{ pagination.current_page }} dari {{ pagination.last_page }}
-          </span>
-          <button
-            :disabled="pagination.current_page === pagination.last_page"
-            @click="changePage(pagination.current_page + 1)"
-            class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition font-medium"
-          >
-            Selanjutnya →
-          </button>
-        </div>
-      </div>
     </div>
 
-    <!-- Mobile Card List View -->
-    <div class="md:hidden space-y-3">
-      <div v-if="loading" class="p-8 text-center text-xs text-slate-400 bg-white rounded-2xl border">
+    <!-- Mobile & Tablet Card List View -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3">
+      <div v-if="loading" class="md:col-span-2 p-8 text-center text-xs text-slate-600 bg-white rounded-2xl border">
         Memuat data klaim...
       </div>
 
-      <div v-else-if="claims.length === 0" class="p-8 text-center text-xs text-slate-400 bg-white rounded-2xl border">
+      <div v-else-if="claims.length === 0" class="md:col-span-2 p-8 text-center text-xs text-slate-600 bg-white rounded-2xl border">
         Tidak ada data klaim.
       </div>
 
@@ -328,17 +323,17 @@
         <div class="flex items-center justify-between text-xs">
           <div>
             <p class="font-semibold text-slate-800">{{ c.requester?.name }}</p>
-            <p class="text-[10px] text-slate-400">{{ formatDate(c.claim_date) }} • {{ c.claim_type }}</p>
+            <p class="text-[11px] text-slate-600">{{ formatDate(c.claim_date) }} • {{ c.claim_type }}</p>
           </div>
           <div class="text-right">
-            <p class="text-[10px] text-slate-400">Total Rupiah</p>
+            <p class="text-[11px] text-slate-600">Total Rupiah</p>
             <p class="font-black text-slate-900 font-mono text-sm">Rp {{ formatNumber(c.total_amount) }}</p>
           </div>
         </div>
 
         <!-- Rincian BBM Khusus jika jenis BBM -->
-        <div v-if="c.claim_type === 'BBM' && (c.bbm_detail || c.bbmDetail)" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs font-mono">
-          <div class="flex items-center gap-2">
+        <div v-if="c.claim_type === 'BBM' && (c.bbm_detail || c.bbmDetail)" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-lg text-[11px]">
               🛣️ {{ (c.bbm_detail || c.bbmDetail).distance_km }} KM
             </span>
@@ -351,28 +346,55 @@
           </span>
         </div>
 
-        <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 pt-2 border-t border-slate-100">
           <span>{{ getNextActionText(c.current_state) }}</span>
           <div class="flex items-center gap-1.5">
             <router-link
               :to="`/claims/${c.id}/print`"
               target="_blank"
-              class="p-1.5 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200/80 transition inline-flex items-center"
+              class="min-h-[44px] min-w-[44px] p-2 rounded-xl text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200/80 transition inline-flex items-center justify-center"
               title="Cetak Form Rekap"
+              :aria-label="`Cetak form rekap klaim ${c.claim_number}`"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
               </svg>
             </router-link>
             <router-link
               :to="`/claims/${c.id}`"
-              class="px-3 py-1.5 rounded-xl font-bold transition inline-flex items-center gap-1 text-xs"
+              class="min-h-[44px] px-3.5 py-2 rounded-xl font-bold transition inline-flex items-center gap-1 text-xs"
               :class="isPendingAction(c) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700'"
             >
               {{ isPendingAction(c) ? '⚡ Periksa & Putuskan →' : 'Detail →' }}
             </router-link>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Shared Desktop & Mobile Pagination -->
+    <div v-if="pagination.total > 0" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+      <div>
+        Menampilkan <strong class="text-slate-800">{{ claims.length }}</strong> dari <strong class="text-slate-800">{{ pagination.total }}</strong> klaim
+      </div>
+      <div class="flex items-center justify-between sm:justify-end gap-2">
+        <button
+          :disabled="pagination.current_page === 1"
+          @click="changePage(pagination.current_page - 1)"
+          class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition font-medium cursor-pointer"
+        >
+          ← Sebelumnya
+        </button>
+        <span class="font-bold text-slate-700 whitespace-nowrap px-1">
+          Hal {{ pagination.current_page }} / {{ pagination.last_page }}
+        </span>
+        <button
+          :disabled="pagination.current_page === pagination.last_page"
+          @click="changePage(pagination.current_page + 1)"
+          class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition font-medium cursor-pointer"
+        >
+          Selanjutnya →
+        </button>
       </div>
     </div>
   </div>
@@ -412,8 +434,12 @@ function toggleSort(column) {
 
 function isPendingAction(c) {
   const role = authStore.primaryRole;
+  const isOwn = c.requester_id === authStore.user?.id;
   if (authStore.hasRole('ADMIN')) {
     return !['PAID', 'REJECTED', 'CANCELLED', 'DRAFT'].includes(c.current_state);
+  }
+  if (isOwn) {
+    return c.current_state === 'NEED_REVISION';
   }
   if (role === 'EDP_ADM') {
     return ['SUBMITTED', 'EDP_REVIEW'].includes(c.current_state);
@@ -429,9 +455,6 @@ function isPendingAction(c) {
   }
   if (['DBM', 'BM'].includes(role)) {
     return c.current_state === 'MANAGEMENT_APPROVAL';
-  }
-  if (role === 'EDP_OPERASIONAL') {
-    return c.current_state === 'NEED_REVISION' && c.requester_id === authStore.user?.id;
   }
   return false;
 }

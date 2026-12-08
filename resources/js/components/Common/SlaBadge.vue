@@ -1,6 +1,6 @@
 <template>
   <span :class="badgeClasses" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold tracking-wider uppercase border">
-    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg class="w-3 h-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
     {{ label }}
@@ -27,7 +27,7 @@ const config = computed(() => {
     case 'AT_RISK':
       return {
         label: 'SLA Berisiko',
-        classes: 'bg-amber-50 text-amber-800 border-amber-300 animate-pulse',
+        classes: 'bg-amber-50 text-amber-800 border-amber-300 motion-safe:animate-pulse',
       };
     case 'BREACHED':
       return {

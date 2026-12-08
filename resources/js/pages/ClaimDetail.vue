@@ -1,7 +1,7 @@
 <template>
-  <div v-if="loading" class="py-20 text-center text-slate-400">
+  <div v-if="loading" class="py-20 text-center text-slate-600">
     <div class="inline-flex items-center gap-2 font-medium text-sm">
-      <svg class="animate-spin h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24">
+      <svg aria-hidden="true" class="animate-spin h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24">
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
       </svg>
@@ -13,17 +13,17 @@
     Klaim tidak ditemukan.
   </div>
 
-  <div v-else class="space-y-6">
+  <div v-else class="space-y-6" :class="{ 'pb-20 sm:pb-0': allowedActions.length > 0 }">
     <!-- Top Action & Navigation Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <router-link to="/claims" class="text-xs font-bold text-slate-400 hover:text-slate-600 transition flex items-center gap-1 mb-1">
+        <router-link to="/claims" class="text-xs font-bold text-slate-600 hover:text-slate-800 transition flex items-center gap-1 mb-1">
           ← Kembali ke Daftar Klaim
         </router-link>
         <div class="flex items-center gap-3 flex-wrap">
-          <h2 class="text-xl md:text-2xl font-black text-slate-900 font-mono tracking-tight">
+          <h1 class="text-xl md:text-2xl font-black text-slate-900 font-mono tracking-tight">
             {{ claim.claim_number }}
-          </h2>
+          </h1>
           <StatusBadge :status="claim.current_state" />
           <SlaBadge v-if="activeSla" :status="activeSla.status" />
         </div>
@@ -38,7 +38,7 @@
           class="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 transition flex items-center gap-1.5 shadow-2xs hover:border-slate-300"
           title="Buka Lembar Rekap Biaya Operasional Kendaraan & Lampiran Struk"
         >
-          <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
           </svg>
           Cetak Form Rekap & Nota
@@ -46,11 +46,12 @@
 
         <!-- Submit Button for Requester -->
         <button
+          type="button"
           v-if="allowedActions.includes('SUBMIT') || allowedActions.includes('RESUBMIT')"
           @click="openActionModal(allowedActions.includes('RESUBMIT') ? 'RESUBMIT' : 'SUBMIT')"
           class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
           </svg>
           {{ allowedActions.includes('RESUBMIT') ? 'Ajukan Ulang Revisi' : 'Ajukan Klaim (Submit)' }}
@@ -58,11 +59,12 @@
 
         <!-- Start Review for EDP Adm -->
         <button
+          type="button"
           v-if="allowedActions.includes('START_REVIEW')"
           @click="openActionModal('START_REVIEW')"
           class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 transition flex items-center gap-1.5 shadow-2xs"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
           Mulai Review Adm EDP
@@ -70,11 +72,12 @@
 
         <!-- Forward for EDP Adm to SPV -->
         <button
+          type="button"
           v-if="allowedActions.includes('FORWARD')"
           @click="openActionModal('FORWARD')"
           class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6" />
           </svg>
           Teruskan ke SPV →
@@ -82,11 +85,12 @@
 
         <!-- Verify for SPV, Manager, Finance -->
         <button
+          type="button"
           v-if="allowedActions.includes('VERIFY')"
           @click="openActionModal('VERIFY')"
           class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
           </svg>
           Verifikasi Klaim
@@ -94,11 +98,12 @@
 
         <!-- Approve for DBM / BM -->
         <button
+          type="button"
           v-if="allowedActions.includes('APPROVE')"
           @click="openActionModal('APPROVE')"
           class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition flex items-center gap-1.5"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           Setujui (Approval DBM/BM)
@@ -106,11 +111,12 @@
 
         <!-- Process Payment for Finance -->
         <button
+          type="button"
           v-if="allowedActions.includes('PROCESS_PAYMENT') || allowedActions.includes('COMPLETE_PAYMENT')"
           @click="showPaymentModal = true"
           class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
           </svg>
           Proses Pembayaran
@@ -118,6 +124,7 @@
 
         <!-- Request Revision -->
         <button
+          type="button"
           v-if="allowedActions.includes('REQUEST_REVISION')"
           @click="openActionModal('REQUEST_REVISION')"
           class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-bold transition border border-amber-200"
@@ -127,11 +134,22 @@
 
         <!-- Reject -->
         <button
+          type="button"
           v-if="allowedActions.includes('REJECT')"
           @click="openActionModal('REJECT')"
           class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition border border-rose-200"
         >
           Tolak
+        </button>
+
+        <!-- Cancel -->
+        <button
+          type="button"
+          v-if="allowedActions.includes('CANCEL')"
+          @click="openActionModal('CANCEL')"
+          class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300"
+        >
+          Batalkan Klaim
         </button>
       </div>
     </div>
@@ -171,7 +189,7 @@
               Anda login sebagai <strong>{{ authStore.primaryRole }}</strong> dan memiliki hak akses untuk memproses klaim ini. Silakan gunakan tombol tindakan di sudut kanan atas (<strong>Teruskan ke SPV</strong>, <strong>Minta Revisi</strong>, dll).
             </span>
             <span v-else>
-              Klaim ini sedang ditinjau oleh <strong>{{ getExpectedActorRole(claim.current_state) }}</strong>. Sebagai <strong>{{ authStore.primaryRole }}</strong> (Pemohon), Anda tidak dapat memverifikasi klaim Anda sendiri. Untuk menguji alur sebagai pemeriksa, gunakan menu dropdown <strong>Role</strong> di sudut kiri atas navbar untuk beralih ke akun <strong>{{ getExpectedActorRole(claim.current_state) }}</strong>.
+              Klaim ini sedang ditinjau oleh <strong>{{ getExpectedActorRole(claim.current_state) }}</strong>. Sebagai <strong>{{ authStore.primaryRole }}</strong> (Pemohon), Anda tidak dapat memverifikasi klaim Anda sendiri. Silakan masuk menggunakan akun <strong>{{ getExpectedActorRole(claim.current_state) }}</strong> untuk memproses tahap ini.
             </span>
           </p>
         </div>
@@ -189,69 +207,69 @@
       <!-- Left Column -->
       <div class="lg:col-span-2 space-y-6">
         <!-- Overview Card -->
-        <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Informasi Klaim</h3>
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-4">Informasi Klaim</h2>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <p class="text-slate-400">Pemohon (Requester)</p>
+              <p class="text-slate-600">Pemohon (Requester)</p>
               <p class="font-bold text-slate-800 mt-0.5">{{ claim.requester?.name }}</p>
-              <p class="text-[10px] text-slate-400">{{ claim.requester?.email }}</p>
+              <p class="text-[10px] text-slate-500">{{ claim.requester?.email }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Kategori</p>
+              <p class="text-slate-600">Kategori</p>
               <p class="font-bold text-slate-800 mt-0.5">{{ claim.claim_type }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Tanggal Pengajuan</p>
+              <p class="text-slate-600">Tanggal Pengajuan</p>
               <p class="font-bold text-slate-800 mt-0.5">{{ formatDate(claim.claim_date) }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Total Nilai Klaim</p>
+              <p class="text-slate-600">Total Nilai Klaim</p>
               <p class="text-base font-black text-indigo-600 mt-0.5">Rp {{ formatNumber(claim.total_amount) }}</p>
             </div>
           </div>
 
           <div class="mt-4 pt-4 border-t border-slate-100 text-xs">
-            <p class="text-slate-400 font-medium">Keperluan / Keterangan:</p>
+            <p class="text-slate-600 font-medium">Keperluan / Keterangan:</p>
             <p class="font-semibold text-slate-700 mt-0.5">{{ claim.description || '-' }}</p>
           </div>
         </div>
 
         <!-- BBM Details Card if BBM -->
         <div v-if="claim.claim_type === 'BBM' && claim.bbm_detail" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <span>⛽</span> Analisa Konsumsi Bahan Bakar (BBM)
-            </h3>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <span aria-hidden="true">⛽</span> Analisa Konsumsi Bahan Bakar (BBM)
+            </h2>
             <span
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-              :class="claim.bbm_detail.variance_km_per_liter >= 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
+              :class="claim.bbm_detail.compliance_status === 'COMPLIANT' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'"
             >
-              {{ claim.bbm_detail.variance_km_per_liter >= 0 ? '✓ Sesuai Standar (Compliant)' : 'Di Bawah Standar (Below)' }}
+              {{ claim.bbm_detail.compliance_status === 'COMPLIANT' ? '✓ Sesuai Standar (Compliant)' : 'Di Bawah Standar (Below)' }}
             </span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <p class="text-slate-400">Kendaraan</p>
+              <p class="text-slate-600">Kendaraan</p>
               <p class="font-bold text-slate-800 mt-0.5">{{ claim.bbm_detail.vehicle?.name }}</p>
-              <p class="text-[10px] text-slate-400">{{ claim.bbm_detail.vehicle?.plate_number }}</p>
+              <p class="text-[10px] text-slate-500">{{ claim.bbm_detail.vehicle?.plate_number }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Jarak Tempuh (KM)</p>
+              <p class="text-slate-600">Jarak Tempuh (KM)</p>
               <p class="font-bold text-slate-800 mt-0.5 font-mono">{{ claim.bbm_detail.distance_km }} KM</p>
               <p v-if="claim.bbm_detail.last_odometer_km != null && claim.bbm_detail.current_odometer_km != null" class="text-[10px] text-indigo-600 font-mono mt-0.5">
                 (Spedo: {{ claim.bbm_detail.last_odometer_km }} → {{ claim.bbm_detail.current_odometer_km }})
               </p>
             </div>
             <div>
-              <p class="text-slate-400">Bensin Sesuai Nota</p>
+              <p class="text-slate-600">Bensin Sesuai Nota</p>
               <p class="font-bold text-slate-800 mt-0.5 font-mono">{{ claim.bbm_detail.fuel_liter }} Liter</p>
             </div>
             <div>
-              <p class="text-slate-400">Rasio Aktual vs Standar</p>
+              <p class="text-slate-600">Rasio Aktual vs Standar</p>
               <p class="font-black text-indigo-700 mt-0.5 font-mono text-sm">
-                {{ claim.bbm_detail.actual_km_per_liter }} <span class="text-[10px] text-slate-400 font-normal">/ {{ claim.bbm_detail.standard_km_per_liter }} KM/L</span>
+                {{ claim.bbm_detail.actual_km_per_liter }} <span class="text-[10px] text-slate-500 font-normal">/ {{ claim.bbm_detail.standard_km_per_liter }} KM/L</span>
               </p>
             </div>
           </div>
@@ -259,32 +277,33 @@
 
         <!-- Health Details Card if HEALTH -->
         <div v-if="claim.claim_type === 'HEALTH' && claim.health_detail" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-4">
             Plafon Kesehatan Tahunan
-          </h3>
-          <div class="grid grid-cols-3 gap-4 text-xs">
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs">
             <div>
-              <p class="text-slate-400">Tahun Klaim</p>
+              <p class="text-slate-600">Tahun Klaim</p>
               <p class="font-bold text-slate-800 mt-0.5">{{ claim.health_detail.claim_year }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Limit Plafon Snapshot</p>
+              <p class="text-slate-600">Limit Plafon Snapshot</p>
               <p class="font-bold text-slate-800 mt-0.5">Rp {{ formatNumber(claim.health_detail.policy_limit_snapshot) }}</p>
             </div>
             <div>
-              <p class="text-slate-400">Klaim Ini</p>
+              <p class="text-slate-600">Klaim Ini</p>
               <p class="font-bold text-indigo-600 mt-0.5">Rp {{ formatNumber(claim.total_amount) }}</p>
             </div>
           </div>
         </div>
 
         <!-- Receipts Section -->
-        <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">
               Daftar Nota Transaksi ({{ claim.receipts?.length || 0 }})
-            </h3>
+            </h2>
             <button
+              type="button"
               v-if="isEditable"
               @click="showAddReceipt = true"
               class="text-xs font-bold text-indigo-600 hover:text-indigo-700"
@@ -297,13 +316,22 @@
           <div v-if="showAddReceipt" class="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-3">
             <p class="text-xs font-bold text-indigo-900">Tambah Nota Baru</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input v-model="newReceipt.merchant" placeholder="Nama Merchant *" class="text-xs p-2 rounded-xl border bg-white" />
-              <input v-model.number="newReceipt.amount" type="number" placeholder="Nominal Rp *" class="text-xs p-2 rounded-xl border bg-white font-mono" />
-              <input v-model="newReceipt.transaction_date" type="date" class="text-xs p-2 rounded-xl border bg-white" />
+              <div>
+                <label for="new-receipt-merchant" class="sr-only">Nama Merchant</label>
+                <input id="new-receipt-merchant" v-model="newReceipt.merchant" placeholder="Nama Merchant *" class="w-full text-xs p-2 rounded-xl border bg-white" />
+              </div>
+              <div>
+                <label for="new-receipt-amount" class="sr-only">Nominal Rupiah</label>
+                <input id="new-receipt-amount" v-model.number="newReceipt.amount" type="number" placeholder="Nominal Rp *" class="w-full text-xs p-2 rounded-xl border bg-white font-mono" />
+              </div>
+              <div>
+                <label for="new-receipt-date" class="sr-only">Tanggal Transaksi</label>
+                <input id="new-receipt-date" v-model="newReceipt.transaction_date" type="date" class="w-full text-xs p-2 rounded-xl border bg-white" />
+              </div>
             </div>
             <div class="flex justify-end gap-2">
-              <button @click="showAddReceipt = false" class="px-3 py-1 text-xs text-slate-500">Batal</button>
-              <button @click="saveNewReceipt" class="px-4 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">Simpan Nota</button>
+              <button type="button" @click="showAddReceipt = false" class="min-h-[44px] sm:min-h-0 px-3.5 py-2 sm:py-1 text-xs font-semibold text-slate-600 rounded-xl hover:bg-white cursor-pointer">Batal</button>
+              <button type="button" @click="saveNewReceipt" class="min-h-[44px] sm:min-h-0 px-4 py-2 sm:py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold cursor-pointer">Simpan Nota</button>
             </div>
           </div>
 
@@ -311,22 +339,24 @@
             <div
               v-for="(r, idx) in claim.receipts"
               :key="r.id"
-              class="py-3 flex items-center justify-between gap-3 text-xs"
+              class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs"
             >
               <div>
                 <p class="font-bold text-slate-800">{{ r.merchant }}</p>
-                <p class="text-slate-400 text-[11px]">
+                <p class="text-slate-600 text-[11px]">
                   {{ formatDate(r.transaction_date) }} • No: {{ r.receipt_number || '-' }}
                 </p>
-                <p v-if="r.description" class="text-slate-500 text-[11px] italic mt-0.5">{{ r.description }}</p>
+                <p v-if="r.description" class="text-slate-600 text-[11px] italic mt-0.5">{{ r.description }}</p>
               </div>
 
-              <div class="flex items-center gap-3">
+              <div class="flex items-center justify-between sm:justify-end gap-3">
                 <span class="font-extrabold text-slate-900 font-mono">Rp {{ formatNumber(r.amount) }}</span>
                 <button
+                  type="button"
                   v-if="isEditable"
                   @click="deleteReceipt(r.id)"
-                  class="text-rose-500 hover:text-rose-700 p-1 text-xs"
+                  :aria-label="'Hapus nota ' + r.merchant"
+                  class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-xl text-rose-600 hover:text-rose-800 hover:bg-rose-50 p-1 text-xs font-bold cursor-pointer"
                 >
                   ✕
                 </button>
@@ -335,24 +365,27 @@
           </div>
 
           <div class="pt-3 border-t border-slate-100 flex justify-between items-center text-xs font-bold">
-            <span class="text-slate-500 uppercase tracking-wider">Total Terverifikasi</span>
+            <span class="text-slate-600 uppercase tracking-wider">Total Terverifikasi</span>
             <span class="text-base text-indigo-700 font-extrabold">Rp {{ formatNumber(claim.total_amount) }}</span>
           </div>
         </div>
 
         <!-- Documents Section -->
-        <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">
               Lampiran Bukti Dokumen & Nota ({{ claim.documents?.length || 0 }})
-            </h3>
-            <label class="text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+            </h2>
+            <label
+              v-if="isEditable"
+              class="min-h-[44px] sm:min-h-0 inline-flex items-center px-3 sm:px-1 py-2 sm:py-0 rounded-xl bg-indigo-50 sm:bg-transparent text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500"
+            >
               + Unggah Dokumen
-              <input type="file" @change="uploadDocument" class="hidden" />
+              <input type="file" @change="uploadDocument" class="sr-only" />
             </label>
           </div>
 
-          <div v-if="!claim.documents || claim.documents.length === 0" class="p-6 text-center text-xs text-slate-400 border border-dashed rounded-2xl">
+          <div v-if="!claim.documents || claim.documents.length === 0" class="p-6 text-center text-xs text-slate-600 border border-dashed rounded-2xl">
             Belum ada berkas foto/nota yang diunggah.
           </div>
 
@@ -360,19 +393,20 @@
             <div
               v-for="doc in claim.documents"
               :key="doc.id"
-              class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 text-xs"
+              class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
             >
               <div class="min-w-0">
                 <p class="font-bold text-slate-800 truncate">{{ doc.original_filename }}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">
+                <p class="text-[10px] text-slate-600 mt-0.5">
                   {{ (doc.file_size / 1024).toFixed(0) }} KB • {{ doc.document_type }}
                 </p>
-                <p v-if="doc.latitude && doc.longitude" class="text-[10px] text-emerald-700 font-mono mt-1 flex items-center gap-1 font-bold">
-                  <span>📍</span>
+                <p v-if="doc.latitude && doc.longitude" class="text-[10px] text-emerald-700 font-mono mt-1 flex flex-wrap items-center gap-1 font-bold">
+                  <span aria-hidden="true">📍</span>
                   <span>{{ Number(doc.latitude).toFixed(6) }}, {{ Number(doc.longitude).toFixed(6) }}</span>
                   <a
                     :href="'https://www.google.com/maps?q=' + doc.latitude + ',' + doc.longitude"
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="text-indigo-600 hover:underline font-semibold ml-1"
                     title="Buka titik koordinat di Google Maps"
                   >
@@ -381,18 +415,21 @@
                 </p>
               </div>
 
-              <div class="flex items-center gap-2">
-                <a
-                  :href="`/api/documents/${doc.id}/download`"
-                  target="_blank"
-                  class="px-2.5 py-1 bg-white hover:bg-slate-100 rounded-lg border text-[11px] font-bold text-slate-700 transition"
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  @click="downloadDoc(doc)"
+                  :aria-label="'Unduh ' + doc.original_filename"
+                  class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3.5 sm:px-2.5 py-2 sm:py-1 bg-white hover:bg-slate-100 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-bold text-slate-700 transition cursor-pointer inline-flex items-center justify-center"
                 >
                   Unduh
-                </a>
+                </button>
                 <button
+                  type="button"
                   v-if="isEditable"
                   @click="deleteDocument(doc.id)"
-                  class="text-rose-500 hover:text-rose-700 text-xs font-bold"
+                  :aria-label="'Hapus dokumen ' + doc.original_filename"
+                  class="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center rounded-xl hover:bg-rose-50 text-rose-600 hover:text-rose-800 text-xs font-bold p-1 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -405,40 +442,40 @@
       <!-- Right Column: Timeline & Payment -->
       <div class="space-y-6">
         <!-- Payment Information Card if available -->
-        <div v-if="claim.payment" class="bg-white rounded-3xl p-6 border border-emerald-200/80 shadow-xs">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-              <span>💳</span> Bukti Pembayaran Reimbursement
-            </h3>
+        <div v-if="claim.payment" class="bg-white rounded-3xl p-4 sm:p-6 border border-emerald-200/80 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+              <span aria-hidden="true">💳</span> Bukti Pembayaran Reimbursement
+            </h2>
             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
               {{ claim.payment.status }}
             </span>
           </div>
 
           <div class="space-y-2 text-xs">
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span class="text-slate-400">Jumlah Dibayar:</span>
-              <span class="font-black text-emerald-600 text-sm">Rp {{ formatNumber(claim.payment.amount) }}</span>
+            <div class="flex justify-between gap-3 py-1 border-b border-slate-100">
+              <span class="text-slate-600">Jumlah Dibayar:</span>
+              <span class="font-black text-emerald-700 text-sm text-right">Rp {{ formatNumber(claim.payment.amount) }}</span>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span class="text-slate-400">Bank Transfer:</span>
-              <span class="font-bold text-slate-800">{{ claim.payment.bank_name }}</span>
+            <div class="flex justify-between gap-3 py-1 border-b border-slate-100">
+              <span class="text-slate-600">Bank Transfer:</span>
+              <span class="font-bold text-slate-800 text-right">{{ claim.payment.bank_name }}</span>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span class="text-slate-400">No. Rekening:</span>
-              <span class="font-mono text-slate-800">{{ claim.payment.bank_account_number }}</span>
+            <div class="flex justify-between gap-3 py-1 border-b border-slate-100">
+              <span class="text-slate-600">No. Rekening:</span>
+              <span class="font-mono text-slate-800 text-right break-all">{{ claim.payment.bank_account_number }}</span>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span class="text-slate-400">Atas Nama:</span>
-              <span class="font-semibold text-slate-800">{{ claim.payment.bank_account_name }}</span>
+            <div class="flex justify-between gap-3 py-1 border-b border-slate-100">
+              <span class="text-slate-600">Atas Nama:</span>
+              <span class="font-semibold text-slate-800 text-right">{{ claim.payment.bank_account_name }}</span>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span class="text-slate-400">No. Referensi:</span>
-              <span class="font-mono text-slate-800">{{ claim.payment.transfer_reference || '-' }}</span>
+            <div class="flex justify-between gap-3 py-1 border-b border-slate-100">
+              <span class="text-slate-600">No. Referensi:</span>
+              <span class="font-mono text-slate-800 text-right break-all">{{ claim.payment.transfer_reference || '-' }}</span>
             </div>
-            <div class="flex justify-between py-1">
-              <span class="text-slate-400">Diproses Oleh:</span>
-              <span class="text-slate-600">{{ claim.payment.processor?.name }}</span>
+            <div class="flex justify-between gap-3 py-1">
+              <span class="text-slate-600">Diproses Oleh:</span>
+              <span class="text-slate-700 text-right">{{ claim.payment.processor?.name }}</span>
             </div>
           </div>
         </div>
@@ -460,14 +497,16 @@
       @confirm="executeWorkflowAction"
     />
 
-    <!-- Payment Processing Modal -->
-    <PaymentModal
-      v-if="showPaymentModal"
-      :show="showPaymentModal"
-      :claim="claim"
-      @close="showPaymentModal = false"
-      @confirm="executePayment"
-    />
+    <!-- Mobile Floating Shortcut to Top Action Panel -->
+    <button
+      v-if="allowedActions.length > 0"
+      type="button"
+      @click="scrollToActions"
+      class="sm:hidden fixed bottom-20 right-4 z-30 min-h-[44px] px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 flex items-center gap-1.5 cursor-pointer"
+    >
+      <span aria-hidden="true">⚡</span>
+      <span>Aksi ({{ allowedActions.length }}) ↑</span>
+    </button>
   </div>
 </template>
 
@@ -475,7 +514,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
-import api from '../api/client';
+import api, { downloadAuthenticatedFile } from '../api/client';
 import StatusBadge from '../components/Common/StatusBadge.vue';
 import SlaBadge from '../components/Common/SlaBadge.vue';
 import WorkflowTimeline from '../components/Workflow/WorkflowTimeline.vue';
@@ -503,7 +542,10 @@ const newReceipt = reactive({
 });
 
 const isEditable = computed(() => {
-  return claim.value?.current_state === 'DRAFT' || claim.value?.current_state === 'NEED_REVISION';
+  if (!claim.value) return false;
+  const editableState = claim.value.current_state === 'DRAFT' || claim.value.current_state === 'NEED_REVISION';
+  if (!editableState) return false;
+  return claim.value.requester_id === authStore.user?.id || authStore.hasRole(['ADMIN', 'EDP_ADM']);
 });
 
 async function fetchClaim() {
@@ -551,6 +593,8 @@ async function executeWorkflowAction(payload) {
       endpoint += 'request-revision';
     } else if (action === 'REJECT') {
       endpoint += 'reject';
+    } else if (action === 'CANCEL') {
+      endpoint += 'cancel';
     }
 
     await api.post(endpoint, payload);
@@ -625,6 +669,14 @@ async function deleteDocument(docId) {
   }
 }
 
+async function downloadDoc(doc) {
+  try {
+    await downloadAuthenticatedFile(`/documents/${doc.id}/download`, doc.original_filename || `dokumen-${doc.id}`);
+  } catch (err) {
+    alert(err.response?.data?.message || 'Gagal mengunduh dokumen.');
+  }
+}
+
 function formatNumber(num) {
   return new Intl.NumberFormat('id-ID').format(num || 0);
 }
@@ -673,6 +725,10 @@ function getExpectedActorRole(state) {
     default:
       return 'Tim Terkait';
   }
+}
+
+function scrollToActions() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 onMounted(() => {

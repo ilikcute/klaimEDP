@@ -1,20 +1,20 @@
 <template>
   <div class="space-y-6">
     <div>
-      <h2 class="text-xl font-black text-slate-900 tracking-tight">
+      <h1 class="text-xl font-black text-slate-900 tracking-tight">
         Catatan Audit Trail (Immutable Audit Events)
-      </h2>
-      <p class="text-xs text-slate-500 mt-0.5">
+      </h1>
+      <p class="text-xs text-slate-600 mt-0.5">
         Rekaman seluruh aktivitas transisi, perubahan status, verifikasi, dan pembayaran yang bersifat append-only
       </p>
     </div>
 
     <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-      <div v-if="loading" class="p-12 text-center text-xs text-slate-400">
+      <div v-if="loading" class="p-12 text-center text-xs text-slate-600">
         Memuat audit log...
       </div>
 
-      <div v-else-if="events.length === 0" class="p-12 text-center text-xs text-slate-400">
+      <div v-else-if="events.length === 0" class="p-12 text-center text-xs text-slate-600">
         Tidak ada event audit.
       </div>
 
@@ -24,7 +24,7 @@
           :key="ev.id"
           class="p-4 hover:bg-slate-50/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div class="space-y-1">
+          <div class="space-y-1 min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 text-slate-800">
                 {{ ev.event_type }}
@@ -32,21 +32,21 @@
               <span class="font-bold text-slate-700">
                 {{ ev.actor?.name || 'Sistem / Anonim' }}
               </span>
-              <span class="text-[10px] text-slate-400 font-mono">
+              <span class="text-[10px] text-slate-600 font-mono">
                 IP: {{ ev.ip_address || '127.0.0.1' }}
               </span>
             </div>
 
-            <p class="text-slate-500 text-[11px]">
+            <p class="text-slate-600 text-[11px]">
               Entitas: <span class="font-mono text-slate-700">{{ ev.entity_type }} #{{ ev.entity_id }}</span>
             </p>
 
-            <div v-if="ev.after_data" class="text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100 font-mono text-slate-600 mt-1 max-w-xl truncate">
+            <div v-if="ev.after_data" class="text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100 font-mono text-slate-600 mt-1 w-full max-w-xl break-all sm:break-normal sm:truncate">
               {{ JSON.stringify(ev.after_data) }}
             </div>
           </div>
 
-          <div class="text-[11px] text-slate-400 whitespace-nowrap">
+          <div class="text-[11px] text-slate-600 whitespace-nowrap">
             {{ formatDateTime(ev.created_at) }}
           </div>
         </div>

@@ -2,29 +2,31 @@
     <div class="min-h-screen bg-slate-100 p-2 sm:p-6 print:p-0 print:bg-white text-slate-900">
         <!-- Interactive Toolbar (Hidden when printing) -->
         <div class="max-w-5xl mx-auto mb-6 print:hidden">
-            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
+                        type="button"
                         @click="goBack"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 cursor-pointer"
+                        class="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1.5 cursor-pointer"
                     >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                         </svg>
                         Kembali ke Detail Klaim
                     </button>
-                    <span class="text-xs text-slate-400">|</span>
+                    <span class="hidden sm:inline text-xs text-slate-600" aria-hidden="true">|</span>
                     <span class="text-xs font-semibold text-slate-600">
-                        Pratinjau Cetak: Form Rekap Biaya Operasional Kendaraan & Lampiran Struk
+                        Pratinjau Cetak: Form Rekap Biaya Operasional Kendaraan &amp; Lampiran Struk
                     </span>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <button
+                        type="button"
                         @click="triggerPrint"
-                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs transition flex items-center gap-2 shadow-md shadow-indigo-600/20 cursor-pointer"
+                        class="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs transition flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 cursor-pointer"
                     >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                         </svg>
                         Cetak Dokumen / Simpan PDF
@@ -33,16 +35,16 @@
             </div>
 
             <!-- Helpful tip banner -->
-            <div class="mt-2.5 px-4 py-2 bg-indigo-50 border border-indigo-100 rounded-xl text-[11px] text-indigo-800 flex items-center justify-between">
+            <div class="mt-2.5 px-4 py-2.5 bg-indigo-50 border border-indigo-100 rounded-xl text-[11px] text-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <span>💡 Tip: Pada jendela cetak peramban, pilih orientasi <strong>Landscape</strong> atau <strong>Portrait</strong> dengan opsi <em>Background graphics</em> dicentang.</span>
-                <span class="font-bold">Standar PT. Indomarco Prismatama</span>
+                <span class="font-bold shrink-0">Standar PT. Indomarco Prismatama</span>
             </div>
         </div>
 
         <!-- Loading State -->
-        <div v-if="loading" class="max-w-5xl mx-auto py-20 text-center text-slate-400 print:hidden">
+        <div v-if="loading" class="max-w-5xl mx-auto py-20 text-center text-slate-600 print:hidden">
             <div class="inline-flex items-center gap-2 font-medium text-sm">
-                <svg class="animate-spin h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="animate-spin h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                 </svg>
@@ -58,7 +60,7 @@
         <!-- ================= PAGE 1: REKAP BIAYA OPERATIONAL KENDARAAN ================= -->
         <div
             v-else
-            class="max-w-5xl mx-auto bg-white p-6 sm:p-10 border border-slate-300 shadow-lg rounded-2xl print:border-none print:shadow-none print:p-0 print:max-w-none print:rounded-none page-rekap"
+            class="max-w-5xl mx-auto bg-white p-4 sm:p-10 border border-slate-300 shadow-lg rounded-2xl print:border-none print:shadow-none print:p-0 print:max-w-none print:rounded-none page-rekap overflow-x-auto print:overflow-visible"
         >
             <!-- Corporate Header -->
             <div class="border-b-2 border-black pb-2 mb-4">
@@ -79,7 +81,7 @@
             </div>
 
             <!-- Metadata Information Table / Grid -->
-            <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-xs font-bold text-black mb-4 py-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-8 gap-y-1 text-xs font-bold text-black mb-4 py-1">
                 <div class="space-y-1">
                     <div class="flex">
                         <span class="w-32 uppercase">NAMA PEMAKAI</span>
@@ -312,10 +314,10 @@
                                 :alt="'Struk ' + (item.receipt?.merchant || 'Nota')"
                                 class="max-h-[380px] w-auto max-w-full object-contain rounded shadow-2xs print:shadow-none"
                             />
-                            <div v-else class="text-center p-6 text-slate-400">
-                                <span class="text-3xl block mb-2">📄</span>
+                            <div v-else class="text-center p-6 text-slate-600">
+                                <span aria-hidden="true" class="text-3xl block mb-2">📄</span>
                                 <span class="text-xs font-bold text-slate-700 block">{{ item.doc.original_filename }}</span>
-                                <span class="text-[10px] text-slate-400 block mt-1">(Dokumen PDF Lampiran Nota)</span>
+                                <span class="text-[10px] text-slate-600 block mt-1">(Dokumen PDF Lampiran Nota)</span>
                             </div>
                         </div>
 
@@ -324,9 +326,9 @@
                             <!-- GPS Location Coordinates -->
                             <div v-if="item.doc.latitude && item.doc.longitude" class="flex items-center justify-between flex-wrap gap-1">
                                 <span class="font-bold text-emerald-800 flex items-center gap-1">
-                                    <span>📍</span>
+                                    <span aria-hidden="true">📍</span>
                                     <span>GPS: {{ Number(item.doc.latitude).toFixed(6) }}, {{ Number(item.doc.longitude).toFixed(6) }}</span>
-                                    <span v-if="item.doc.gps_accuracy_meters" class="text-slate-400 font-normal">
+                                    <span v-if="item.doc.gps_accuracy_meters" class="text-slate-600 font-normal">
                                         (±{{ Math.round(item.doc.gps_accuracy_meters) }}m)
                                     </span>
                                 </span>
@@ -337,6 +339,7 @@
                                     <a
                                         :href="'https://www.google.com/maps?q=' + item.doc.latitude + ',' + item.doc.longitude"
                                         target="_blank"
+                                        rel="noopener noreferrer"
                                         class="text-indigo-600 hover:underline font-bold print:hidden"
                                         title="Buka titik koordinat di Google Maps"
                                     >
@@ -344,15 +347,15 @@
                                     </a>
                                 </div>
                             </div>
-                            <div v-else class="text-slate-400 flex items-center gap-1">
-                                <span>📍</span>
+                            <div v-else class="text-slate-600 flex items-center gap-1">
+                                <span aria-hidden="true">📍</span>
                                 <span>GPS: Tidak terdeteksi saat foto diambil</span>
                             </div>
 
                             <!-- Time & File Info -->
-                            <div class="flex items-center justify-between text-slate-500 pt-0.5">
+                            <div class="flex items-center justify-between text-slate-600 pt-0.5">
                                 <span>
-                                    ⏰ Waktu: {{ formatDateTime(item.doc.captured_at || item.doc.created_at) }}
+                                    <span aria-hidden="true">⏰</span> Waktu: {{ formatDateTime(item.doc.captured_at || item.doc.created_at) }}
                                 </span>
                                 <span>{{ item.doc.original_filename }} ({{ (item.doc.file_size / 1024).toFixed(0) }} KB)</span>
                             </div>
@@ -362,10 +365,10 @@
             </div>
 
             <!-- Jika belum ada foto struk terlampir -->
-            <div v-else class="py-12 text-center text-xs text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl print:border-black">
-                <span class="text-2xl block mb-1">📸</span>
-                <p class="font-bold text-slate-600">Tidak ada lampiran foto struk yang diunggah.</p>
-                <p class="text-[11px] text-slate-400 mt-1">Nota transaksi dicatat secara langsung di sistem.</p>
+            <div v-else class="py-12 text-center text-xs text-slate-600 border-2 border-dashed border-slate-200 rounded-2xl print:border-black">
+                <span aria-hidden="true" class="text-2xl block mb-1">📸</span>
+                <p class="font-bold text-slate-700">Tidak ada lampiran foto struk yang diunggah.</p>
+                <p class="text-[11px] text-slate-600 mt-1">Nota transaksi dicatat secara langsung di sistem.</p>
             </div>
 
             <!-- Footer Lampiran -->
@@ -378,7 +381,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import api from "../api/client";
 
@@ -387,7 +390,14 @@ const router = useRouter();
 
 const loading = ref(true);
 const claim = ref(null);
-const token = localStorage.getItem("token") || "";
+const docBlobUrls = ref({});
+
+function revokeDocBlobUrls() {
+    Object.values(docBlobUrls.value).forEach((url) => {
+        if (url) URL.revokeObjectURL(url);
+    });
+    docBlobUrls.value = {};
+}
 
 const printedAtString = new Date().toLocaleString("id-ID", {
     dateStyle: "full",
@@ -408,10 +418,26 @@ function triggerPrint() {
 
 async function loadClaimData() {
     loading.value = true;
+    revokeDocBlobUrls();
     try {
         const id = route.params.id;
         const res = await api.get(`/claims/${id}`);
         claim.value = res.data.data;
+
+        // Fetch inline receipt images with Bearer auth so tokens never leak in URLs
+        const imageDocs = (claim.value?.documents || []).filter((doc) => isImage(doc));
+        await Promise.all(
+            imageDocs.map(async (doc) => {
+                try {
+                    const blobRes = await api.get(`/documents/${doc.id}/view`, {
+                        responseType: "blob",
+                    });
+                    docBlobUrls.value[doc.id] = URL.createObjectURL(blobRes.data);
+                } catch {
+                    // Leave preview blank if image fetch fails
+                }
+            })
+        );
     } catch (err) {
         alert("Gagal memuat rincian klaim untuk dicetak.");
     } finally {
@@ -519,8 +545,10 @@ const tableRows = computed(() => {
         // TGL diambil dari claim_date
         const tgl = formatDate(claim.value.claim_date);
 
-        // RP diambil dari total_amount atau receipt amount
-        const rp = formatNumber(claim.value.total_amount);
+        // Split fuel vs toll/parking amounts when additional receipts exist on a BBM claim
+        const rp = formatNumber(
+            receipts.length > 1 ? Number(receipts[0]?.amount || 0) : claim.value.total_amount
+        );
 
         rows.push({
             tgl,
@@ -605,6 +633,10 @@ const totalLiterBbm = computed(() => {
 
 const totalRpBbm = computed(() => {
     if (claim.value?.claim_type === "BBM") {
+        const receipts = claim.value.receipts || [];
+        if (receipts.length > 1) {
+            return Number(receipts[0]?.amount || 0);
+        }
         return claim.value.total_amount || 0;
     }
     return 0;
@@ -620,6 +652,11 @@ const overallRasio = computed(() => {
 const totalParkirTol = computed(() => {
     if (claim.value?.claim_type === "TOL") {
         return claim.value.total_amount || 0;
+    }
+    if (claim.value?.claim_type === "BBM" && (claim.value.receipts?.length || 0) > 1) {
+        return claim.value.receipts
+            .slice(1)
+            .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
     }
     return 0;
 });
@@ -652,7 +689,7 @@ function isImage(doc) {
 
 function getDocViewUrl(doc) {
     if (!doc) return "";
-    return `/api/documents/${doc.id}/view?token=${encodeURIComponent(token)}`;
+    return docBlobUrls.value[doc.id] || "";
 }
 
 function formatNumber(num) {
@@ -681,6 +718,10 @@ function formatDateTime(dateStr) {
 
 onMounted(() => {
     loadClaimData();
+});
+
+onUnmounted(() => {
+    revokeDocBlobUrls();
 });
 </script>
 

@@ -1,113 +1,123 @@
 <template>
-    <div class="max-w-7xl mx-auto space-y-6">
+    <div class="max-w-7xl mx-auto space-y-5">
         <!-- Header & Breadcrumbs -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <router-link
                     to="/claims"
-                    class="text-xs font-bold text-slate-400 hover:text-slate-600 transition flex items-center gap-1.5 mb-1"
+                    class="text-xs font-bold text-slate-600 hover:text-slate-800 transition inline-flex items-center gap-1.5 mb-1 py-1"
                 >
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
                     Kembali ke Daftar Klaim
                 </router-link>
-                <div class="flex items-center gap-3">
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                         Form Pengajuan Reimbursement
-                    </h2>
-                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
-                        Alur Langsung 1 Halaman
-                    </span>
+                    </h1>
                 </div>
             </div>
 
-            <!-- Quick Info Badge -->
-            <div class="flex items-center gap-2">
+            <!-- Desktop Info Badge -->
+            <div class="hidden sm:flex items-center gap-2">
                 <span
                     v-if="canEditLastOdometer"
                     class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs"
                 >
-                    <span>🔓</span> Mode Admin (KM Dapat Disesuaikan)
+                    <span aria-hidden="true">🔓</span> Mode Admin (KM Dapat Disesuaikan)
                 </span>
                 <span
-                    v-else
+                    v-else-if="form.claim_type === 'BBM'"
                     class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs"
                 >
-                    <span>🔒</span> KM Awal Terkunci Otomatis
+                    <span aria-hidden="true">🔒</span> KM Awal Terkunci Otomatis
                 </span>
             </div>
         </div>
 
-        <!-- Main Form Grid: 2 Columns (Form Fields & Sticky Real-Time Ratio Analysis) -->
-        <form @submit.prevent="submitClaim(true)" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Inline Error Summary Banner -->
+        <div
+            v-if="formErrors.length > 0"
+            id="claim-form-error"
+            role="alert"
+            class="scroll-mt-24 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1.5"
+        >
+            <div class="flex items-center justify-between gap-2">
+                <p class="font-bold">Periksa kembali data pengajuan berikut:</p>
+                <button
+                    type="button"
+                    @click="clearErrors"
+                    aria-label="Tutup daftar kesalahan"
+                    class="text-rose-700 hover:text-rose-900 font-bold px-2 py-1"
+                >
+                    ✕
+                </button>
+            </div>
+            <ul class="list-disc pl-5 space-y-0.5 text-[11px]">
+                <li v-for="(err, idx) in formErrors" :key="idx">{{ err }}</li>
+            </ul>
+        </div>
+
+        <!-- Main Form Grid -->
+        <form @submit.prevent="submitClaim(true)" novalidate class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start pb-24 lg:pb-0">
             <!-- Left / Main Column (Input Sections) -->
             <div class="lg:col-span-8 space-y-5">
                 <!-- 1. Kategori Klaim & Informasi Dasar -->
-                <div class="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-                    <!-- Kategori Klaim: Sleek Compact Horizontal Pill Buttons -->
+                <div class="bg-white rounded-3xl p-4 sm:p-7 border border-slate-200/80 shadow-xs space-y-4 sm:space-y-5">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 flex items-center justify-between">
-                            <span>Kategori Reimbursement <span class="text-rose-500">*</span></span>
-                            <span class="text-[11px] font-normal text-slate-400">Pilih salah satu kategori</span>
-                        </label>
+                        <p id="claim-type-label" class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                            <span>1. Kategori Reimbursement <span class="text-rose-600">*</span></span>
+                            <span class="hidden sm:inline text-[11px] font-normal text-slate-600">Pilih salah satu kategori</span>
+                        </p>
 
-                        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <div role="group" aria-labelledby="claim-type-label" class="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 sm:gap-3">
                             <!-- BBM -->
                             <button
                                 type="button"
+                                :aria-pressed="form.claim_type === 'BBM'"
                                 @click="form.claim_type = 'BBM'"
-                                class="px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2.5 cursor-pointer border"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'BBM'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span class="text-sm">⛽</span>
-                                <span>Bahan Bakar (BBM)</span>
-                                <span
-                                    v-if="form.claim_type === 'BBM'"
-                                    class="w-1.5 h-1.5 rounded-full bg-white ml-0.5"
-                                ></span>
+                                <span aria-hidden="true" class="text-base sm:text-sm">⛽</span>
+                                <span>BBM</span>
                             </button>
 
                             <!-- TOL -->
                             <button
                                 type="button"
+                                :aria-pressed="form.claim_type === 'TOL'"
                                 @click="form.claim_type = 'TOL'"
-                                class="px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2.5 cursor-pointer border"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'TOL'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span class="text-sm">🛣️</span>
-                                <span>Tol & Parkir</span>
-                                <span
-                                    v-if="form.claim_type === 'TOL'"
-                                    class="w-1.5 h-1.5 rounded-full bg-white ml-0.5"
-                                ></span>
+                                <span aria-hidden="true" class="text-base sm:text-sm">🛣️</span>
+                                <span>Tol &amp; Parkir</span>
                             </button>
 
                             <!-- HEALTH -->
                             <button
                                 type="button"
+                                :aria-pressed="form.claim_type === 'HEALTH'"
                                 @click="form.claim_type = 'HEALTH'"
-                                class="px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center gap-2.5 cursor-pointer border"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'HEALTH'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span class="text-sm">🏥</span>
+                                <span aria-hidden="true" class="text-base sm:text-sm">🏥</span>
                                 <span>Kesehatan</span>
-                                <span
-                                    v-if="form.claim_type === 'HEALTH'"
-                                    class="w-1.5 h-1.5 rounded-full bg-white ml-0.5"
-                                ></span>
                             </button>
                         </div>
                     </div>
@@ -115,34 +125,35 @@
                     <!-- Tanggal Klaim & Deskripsi / Rute -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Tanggal Klaim <span class="text-rose-500">*</span>
+                            <label for="claim-date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Tanggal Klaim <span class="text-rose-600">*</span>
                             </label>
                             <input
+                                id="claim-date"
                                 v-model="form.claim_date"
                                 type="date"
                                 required
-                                class="w-full text-xs sm:text-sm rounded-xl border border-slate-200 p-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition font-medium"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition font-medium"
+                                :class="fieldErrors.claim_date ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
                             />
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                                <span>Keperluan / Deskripsi Klaim <span class="text-rose-500">*</span></span>
-                                <span v-if="form.claim_type === 'BBM'" class="text-[10px] text-indigo-600 font-semibold normal-case">
+                            <label for="claim-description" class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                                <span>Keperluan / Rute Klaim <span class="text-rose-600">*</span></span>
+                                <span v-if="form.claim_type === 'BBM'" class="hidden sm:inline text-[10px] text-indigo-600 font-semibold normal-case">
                                     Rute toko asal → toko tujuan
                                 </span>
                             </label>
                             <input
+                                id="claim-description"
                                 v-model="form.description"
                                 type="text"
                                 required
                                 :placeholder="descriptionPlaceholder"
-                                class="w-full text-xs sm:text-sm rounded-xl border border-slate-200 p-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                                :class="fieldErrors.description ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
                             />
-                            <p v-if="form.claim_type === 'BBM'" class="text-[10px] text-indigo-600 mt-1 flex items-center gap-1">
-                                <span>💡</span> Masukkan rute perjalanan antar toko (contoh: "Supervisi jaringan dari Toko Cabang Barat ke Toko Cabang Timur").
-                            </p>
                         </div>
                     </div>
                 </div>
@@ -150,43 +161,58 @@
                 <!-- 2. Data Kendaraan & Spedometer BBM (Hanya jika Kategori BBM) -->
                 <div
                     v-if="form.claim_type === 'BBM'"
-                    class="bg-white rounded-3xl p-5 sm:p-7 border border-indigo-100 shadow-xs space-y-4 relative overflow-hidden"
+                    class="bg-white rounded-3xl p-4 sm:p-7 border border-indigo-100 shadow-xs space-y-4 relative overflow-hidden"
                 >
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-indigo-50">
                         <div class="flex items-center gap-2">
-                            <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold">
+                            <span aria-hidden="true" class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold shrink-0">
                                 ⛽
                             </span>
                             <div>
-                                <h3 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider">
-                                    Data Kendaraan & Spedometer BBM Sesuai Nota
-                                </h3>
-                                <p class="text-[11px] text-slate-500">
-                                    KM Terakhir terkunci otomatis untuk menjaga akurasi perhitungan rasio efisiensi.
+                                <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider">
+                                    2. Kendaraan &amp; Spedometer BBM
+                                </h2>
+                                <p class="text-[11px] text-slate-600">
+                                    Isi spedometer pada nota dan liter BBM sesuai struk SPBU.
                                 </p>
                             </div>
                         </div>
 
-                        <span class="text-[11px] text-indigo-700 bg-indigo-50 font-bold px-2.5 py-1 rounded-full border border-indigo-100/80 self-start sm:self-auto">
-                            ⚡ Jarak Terhitung Otomatis
+                        <span
+                            v-if="!canEditLastOdometer && form.last_odometer_km !== null"
+                            class="inline-flex items-center gap-1.5 text-[11px] text-slate-700 bg-slate-100 font-bold px-2.5 py-1 rounded-full border border-slate-200 self-start sm:self-auto font-mono"
+                        >
+                            <span aria-hidden="true">🔒</span> KM Awal: {{ formatNumber(form.last_odometer_km) }} KM
                         </span>
+                    </div>
+
+                    <!-- Error notice if vehicles failed to load -->
+                    <div
+                        v-if="vehiclesLoadError"
+                        role="alert"
+                        class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2"
+                    >
+                        <span>{{ vehiclesLoadError }}</span>
+                        <button type="button" @click="loadInitialData" class="font-bold underline shrink-0">Muat Ulang</button>
                     </div>
 
                     <!-- Pilihan Kendaraan Dinas -->
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                            <span>Kendaraan Dinas Operasional <span class="text-rose-500">*</span></span>
+                        <label for="claim-vehicle" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                            <span>Kendaraan Dinas Operasional <span class="text-rose-600">*</span></span>
                             <span
                                 v-if="myAssignedVehicle"
-                                class="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full"
+                                class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full"
                             >
                                 ✓ Kendaraan Tugas Anda
                             </span>
                         </label>
                         <select
+                            id="claim-vehicle"
                             v-model="form.vehicle_id"
                             @change="onVehicleChange"
-                            class="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                            class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                            :class="fieldErrors.vehicle_id ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
                         >
                             <option value="" disabled>-- Pilih Kendaraan Dinas --</option>
                             <option
@@ -206,169 +232,155 @@
                         </select>
                     </div>
 
-                    <!-- Grid 4 Kolom: KM Terakhir (Locked), KM Nota Sekarang, Jarak Tempuh, Liter Bensin -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
-                        <!-- KM Spedometer Terakhir (Sebelumnya) - TERKUNCI UNTUK NON-ADMIN -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                <span class="flex items-center gap-1">
-                                    <span v-if="!canEditLastOdometer">🔒</span>
-                                    <span v-else>🔓</span>
-                                    KM Terakhir
-                                </span>
+                    <!-- Odometer & Fuel Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <!-- KM Terakhir Input (Only editable for ADMIN or if vehicle has no baseline yet) -->
+                        <div v-if="showLastOdometerInput">
+                            <label for="last-odometer" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>KM Terakhir (Awal)</span>
                                 <span
-                                    v-if="!canEditLastOdometer"
-                                    class="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200"
-                                >
-                                    Terkunci
-                                </span>
-                                <span
-                                    v-else
-                                    class="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"
+                                    v-if="canEditLastOdometer"
+                                    class="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"
                                 >
                                     Admin Mode
                                 </span>
                             </label>
-
-                            <div class="relative">
-                                <input
-                                    v-model.number="form.last_odometer_km"
-                                    type="number"
-                                    step="0.1"
-                                    min="0"
-                                    :readonly="!canEditLastOdometer"
-                                    placeholder="0"
-                                    class="w-full text-xs rounded-xl border p-2.5 font-mono font-bold transition pr-8"
-                                    :class="
-                                        !canEditLastOdometer
-                                            ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed select-none'
-                                            : 'bg-white text-slate-800 border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500'
-                                    "
-                                />
-                                <div
-                                    v-if="!canEditLastOdometer"
-                                    class="absolute right-2.5 top-2.5 text-slate-400 pointer-events-none"
-                                    title="Terkunci otomatis dari sistem"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <p v-if="!canEditLastOdometer" class="text-[10px] text-slate-400 mt-1 leading-tight">
-                                🔒 Terkunci dari klaim terakhir kendaraan dinas.
-                            </p>
-                            <p v-else class="text-[10px] text-amber-600 mt-1 font-semibold leading-tight">
-                                🔓 Mode Admin: Anda dapat menyesuaikan KM awal.
-                            </p>
+                            <input
+                                id="last-odometer"
+                                v-model.number="form.last_odometer_km"
+                                type="number"
+                                inputmode="decimal"
+                                step="0.1"
+                                min="0"
+                                placeholder="0"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border border-amber-300 px-3 py-2.5 font-mono font-bold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            />
                         </div>
 
                         <!-- KM Spedometer Nota Sekarang -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                <span>KM Nota Sekarang *</span>
-                                <span class="text-[9px] text-indigo-600 font-bold bg-indigo-50 px-1.5 py-0.5 rounded">
-                                    (Pada Nota)
+                            <label for="current-odometer" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>KM Nota Sekarang <span class="text-rose-600">*</span></span>
+                                <span v-if="form.last_odometer_km != null" class="text-[10px] text-indigo-700 font-mono font-bold">
+                                    Min: {{ form.last_odometer_km }} KM
                                 </span>
                             </label>
                             <input
+                                id="current-odometer"
                                 v-model.number="form.current_odometer_km"
                                 type="number"
+                                inputmode="decimal"
                                 step="0.1"
                                 min="0"
                                 required
                                 placeholder="Contoh: 12620"
-                                class="w-full text-xs rounded-xl border border-indigo-300 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 shadow-2xs"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900 shadow-2xs"
+                                :class="fieldErrors.current_odometer_km ? 'border-rose-400 ring-1 ring-rose-300' : 'border-indigo-300'"
                             />
-                            <p class="text-[10px] text-indigo-600 mt-1 leading-tight">
-                                Angka spedometer di nota klaim saat ini.
-                            </p>
-                        </div>
-
-                        <!-- Jarak Tempuh (KM) - Terhitung Otomatis -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                <span>Jarak Tempuh (KM) *</span>
-                                <span class="text-[9px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">
-                                    ⚡ Otomatis
-                                </span>
-                            </label>
-                            <input
-                                v-model.number="form.distance_km"
-                                type="number"
-                                step="0.1"
-                                min="0.1"
-                                required
-                                placeholder="0"
-                                class="w-full text-xs rounded-xl border border-emerald-200 p-2.5 bg-emerald-50/50 text-emerald-950 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                            <p class="text-[10px] text-slate-500 mt-1 leading-tight font-mono">
-                                <span v-if="form.current_odometer_km && form.last_odometer_km != null && form.current_odometer_km >= form.last_odometer_km">
-                                    = {{ form.current_odometer_km }} - {{ form.last_odometer_km }} KM
-                                </span>
-                                <span v-else>
-                                    Selisih KM Sekarang - KM Terakhir.
-                                </span>
-                            </p>
                         </div>
 
                         <!-- Bensin Terisi Sesuai Nota (Liter) -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-                                <span>Bensin Terisi (Liter) *</span>
-                                <span class="text-[9px] text-rose-500 font-bold bg-rose-50 px-1.5 py-0.5 rounded">
-                                    Sesuai Nota
-                                </span>
+                            <label for="fuel-liter" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>Bensin Terisi (Liter) <span class="text-rose-600">*</span></span>
+                                <span class="text-[10px] text-slate-600 font-semibold">Sesuai Nota SPBU</span>
                             </label>
                             <input
+                                id="fuel-liter"
                                 v-model.number="form.fuel_liter"
                                 type="number"
+                                inputmode="decimal"
                                 step="0.01"
                                 min="0.01"
                                 required
                                 placeholder="Contoh: 3.50"
-                                class="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                                :class="fieldErrors.fuel_liter ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
                             />
-                            <p class="text-[10px] text-slate-400 mt-1 leading-tight">
-                                Berapa liter bensin di nota SPBU.
-                            </p>
                         </div>
+
+                        <!-- Jarak Tempuh (Manual fallback only if baseline absent or Admin; otherwise derived chip) -->
+                        <div v-if="showLastOdometerInput">
+                            <label for="distance-km" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                <span>Jarak Tempuh (KM) <span class="text-rose-600">*</span></span>
+                                <span class="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">Otomatis</span>
+                            </label>
+                            <input
+                                id="distance-km"
+                                v-model.number="form.distance_km"
+                                type="number"
+                                inputmode="decimal"
+                                step="0.1"
+                                min="0.1"
+                                required
+                                placeholder="0"
+                                class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border border-emerald-200 px-3 py-2.5 bg-emerald-50/50 text-emerald-950 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                :class="fieldErrors.distance_km ? 'border-rose-400 ring-1 ring-rose-300' : 'border-emerald-200'"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Inline Compact Summary Strip: Jarak + Live Rasio (especially helpful on mobile!) -->
+                    <div
+                        class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+                        :class="
+                            computedKmLiter <= 0
+                                ? 'bg-slate-50 border-slate-200 text-slate-700'
+                                : isRatioCompliant
+                                  ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                                  : 'bg-amber-50/90 border-amber-300 text-amber-900'
+                        "
+                    >
+                        <div class="flex items-center gap-3 font-mono">
+                            <span>Jarak: <strong>{{ form.distance_km || 0 }} KM</strong></span>
+                            <span v-if="computedKmLiter > 0">
+                                • Rasio: <strong>{{ computedKmLiter }} KM/L</strong>
+                                <span class="text-slate-600 font-normal">(Std {{ standardKmLiter }})</span>
+                            </span>
+                        </div>
+                        <span
+                            v-if="computedKmLiter > 0"
+                            class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase"
+                            :class="isRatioCompliant ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-950'"
+                        >
+                            {{ isRatioCompliant ? '✓ Sesuai Standar' : '⚠️ Di Bawah Standar' }}
+                        </span>
                     </div>
 
                     <!-- Warning if KM current is smaller than KM last -->
                     <div
                         v-if="form.current_odometer_km != null && form.last_odometer_km != null && form.current_odometer_km < form.last_odometer_km"
-                        class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-center gap-2"
+                        role="alert"
+                        class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2"
                     >
-                        <span class="text-base">⚠️</span>
+                        <span aria-hidden="true" class="text-base">⚠️</span>
                         <span>
-                            Posisi KM spedometer saat ini (<strong>{{ form.current_odometer_km }}</strong>) lebih kecil dari KM sebelumnya (<strong>{{ form.last_odometer_km }}</strong>). Pastikan angka spedometer pada nota sudah benar.
+                            KM Nota Sekarang (<strong>{{ form.current_odometer_km }}</strong>) lebih kecil dari KM Terakhir (<strong>{{ form.last_odometer_km }}</strong>). Periksa angka spedometer pada nota.
                         </span>
                     </div>
                 </div>
 
                 <!-- 3. Rincian Nota Transaksi & Lampiran Foto Struk Langsung -->
-                <div class="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-xs space-y-5">
-                    <div class="flex items-center justify-between">
+                <div id="receipts-section" class="scroll-mt-24 bg-white rounded-3xl p-4 sm:p-7 border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between gap-2">
                         <div>
-                            <h3 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                                <span>🧾</span> Bukti Nota & Foto Struk Transaksi
-                            </h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">
-                                Masukkan rincian nota dan lampirkan langsung foto struk dari kamera HP atau galeri.
+                            <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                                <span aria-hidden="true">🧾</span> {{ form.claim_type === 'BBM' ? '3.' : '2.' }} Bukti Nota &amp; Foto Struk
+                            </h2>
+                            <p class="text-[11px] text-slate-600 mt-0.5">
+                                Foto nota langsung dari kamera HP, lalu lengkapi toko dan nominal.
                             </p>
                         </div>
 
                         <button
                             type="button"
                             @click="addEmptyReceipt"
-                            class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                            class="min-h-[40px] px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
                         >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                             </svg>
-                            Tambah Nota
+                            <span>Tambah Nota</span>
                         </button>
                     </div>
 
@@ -393,69 +405,25 @@
                                     v-if="receipts.length > 1"
                                     @click="removeReceipt(index)"
                                     type="button"
-                                    class="text-rose-600 hover:text-rose-800 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                                    :aria-label="'Hapus Nota ' + (index + 1)"
+                                    class="min-h-[36px] px-2 text-rose-600 hover:text-rose-800 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                                 >
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                     </svg>
-                                    Hapus Nota
+                                    Hapus
                                 </button>
                             </div>
 
-                            <!-- Baris Input Toko, Nominal, Tanggal -->
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                                        Nama Toko / Merchant *
-                                    </label>
-                                    <input
-                                        v-model="r.merchant"
-                                        type="text"
-                                        required
-                                        placeholder="Contoh: SPBU Pertamina / Apotek"
-                                        class="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                                        Nominal Nota (Rp) *
-                                    </label>
-                                    <input
-                                        v-model.number="r.amount"
-                                        type="number"
-                                        min="1"
-                                        required
-                                        placeholder="Contoh: 150000"
-                                        class="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
-                                        Tanggal Transaksi *
-                                    </label>
-                                    <input
-                                        v-model="r.transaction_date"
-                                        type="date"
-                                        required
-                                        class="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
-                                    />
-                                </div>
-                            </div>
-
-                            <!-- Lampirkan Foto Nota Langsung (Kamera HP / Galeri) -->
-                            <div class="pt-1">
-                                <label class="block text-[11px] font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                            <!-- Camera-First: Lampirkan Foto Nota Langsung -->
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-700 mb-2 flex items-center justify-between">
                                     <span class="flex items-center gap-1.5">
-                                        <span>📸</span> Lampiran Foto Nota / Struk
+                                        <span aria-hidden="true">📸</span> Foto Struk / Lampiran (GPS Otomatis)
                                     </span>
-                                    <span class="text-[10px] text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded-md">
-                                        Kamera / Galeri HP
-                                    </span>
-                                </label>
+                                </p>
 
-                                <!-- Preview jika file dipilih -->
+                                <!-- Preview muncul instan begitu file dipilih -->
                                 <div
                                     v-if="r.file"
                                     class="p-3 bg-white rounded-xl border border-indigo-200 space-y-2 shadow-2xs"
@@ -465,12 +433,12 @@
                                             <img
                                                 v-if="r.previewUrl"
                                                 :src="r.previewUrl"
-                                                alt="Preview Nota"
+                                                :alt="'Preview Nota #' + (index + 1)"
                                                 class="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs shrink-0"
                                             />
                                             <div
                                                 v-else
-                                                class="w-14 h-14 rounded-lg bg-indigo-50 text-indigo-600 font-bold flex items-center justify-center text-xs shrink-0"
+                                                class="w-14 h-14 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0"
                                             >
                                                 📄 PDF
                                             </div>
@@ -478,9 +446,9 @@
                                                 <p class="text-xs font-bold text-slate-800 truncate">
                                                     {{ r.file.name }}
                                                 </p>
-                                                <p class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
-                                                    <span>✓</span> Foto nota terlampir
-                                                    <span class="text-slate-400 font-normal">({{ formatFileSize(r.file.size) }})</span>
+                                                <p class="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
+                                                    <span aria-hidden="true">✓</span> Foto nota terlampir
+                                                    <span class="text-slate-600 font-normal">({{ formatFileSize(r.file.size) }})</span>
                                                 </p>
                                             </div>
                                         </div>
@@ -488,18 +456,18 @@
                                         <button
                                             type="button"
                                             @click="removeReceiptFile(index)"
-                                            class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-bold transition shrink-0 cursor-pointer"
+                                            class="min-h-[38px] px-3 py-1.5 rounded-lg text-rose-700 bg-rose-50 hover:bg-rose-100 text-xs font-bold transition shrink-0 cursor-pointer"
                                         >
-                                            Ganti Foto
+                                            Ganti
                                         </button>
                                     </div>
 
                                     <!-- GPS & Time Stamp Info Bar -->
                                     <div
                                         v-if="r.gpsLoading"
-                                        class="p-2 rounded-lg bg-amber-50 text-amber-800 text-[10px] font-medium flex items-center gap-1.5 animate-pulse"
+                                        class="p-2 rounded-lg bg-amber-50 text-amber-800 text-[10px] font-medium flex items-center gap-1.5 motion-safe:animate-pulse"
                                     >
-                                        <span>⏳</span>
+                                        <span aria-hidden="true">⏳</span>
                                         <span>Mendeteksi koordinat GPS lokasi HP untuk stempel bukti SPBU...</span>
                                     </div>
                                     <div
@@ -507,9 +475,9 @@
                                         class="p-2 rounded-lg bg-emerald-50 text-emerald-900 text-[10px] flex items-center justify-between flex-wrap gap-1 font-mono border border-emerald-100"
                                     >
                                         <span class="font-bold flex items-center gap-1">
-                                            <span>📍</span>
+                                            <span aria-hidden="true">📍</span>
                                             <span>GPS SPBU: {{ Number(r.gpsData.latitude).toFixed(6) }}, {{ Number(r.gpsData.longitude).toFixed(6) }}</span>
-                                            <span v-if="r.gpsData.accuracy" class="text-slate-400 font-normal">
+                                            <span v-if="r.gpsData.accuracy" class="text-slate-600 font-normal">
                                                 (±{{ Math.round(r.gpsData.accuracy) }}m)
                                             </span>
                                         </span>
@@ -521,69 +489,123 @@
                                         v-else-if="r.gpsData"
                                         class="p-2 rounded-lg bg-slate-100 text-slate-600 text-[10px] flex items-center gap-1 font-mono"
                                     >
-                                        <span>⏰</span>
-                                        <span>Stempel waktu tercatat pada foto • GPS tidak diaktifkan pada peramban</span>
+                                        <span aria-hidden="true">⏰</span>
+                                        <span>Stempel waktu tercatat pada foto • GPS tidak aktif di peramban</span>
                                     </div>
                                 </div>
 
-                                <!-- Input File jika belum ada foto -->
-                                <label
-                                    v-else
-                                    class="flex flex-col sm:flex-row items-center justify-center gap-3 p-3.5 rounded-xl border-2 border-dashed border-indigo-200/90 bg-white hover:bg-indigo-50/40 cursor-pointer transition text-center sm:text-left group"
-                                >
-                                    <input
-                                        type="file"
-                                        accept="image/*,application/pdf"
-                                        class="hidden"
-                                        @change="handleReceiptFileChange(index, $event)"
-                                    />
-                                    <div class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-110 transition">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <!-- Dual Touch Upload Controls (Kamera Langsung + Galeri/PDF) -->
+                                <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <label
+                                        class="min-h-[48px] flex items-center justify-center gap-2.5 p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 focus-within:ring-2 focus-within:ring-indigo-500 cursor-pointer transition text-indigo-800"
+                                    >
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            capture="environment"
+                                            class="sr-only"
+                                            @change="handleReceiptFileChange(index, $event)"
+                                        />
+                                        <svg aria-hidden="true" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                                         </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs font-bold text-slate-700 group-hover:text-indigo-600 transition">
-                                            Foto Langsung via Kamera HP atau Pilih dari Galeri
-                                        </p>
-                                        <p class="text-[10px] text-slate-400">
-                                            Dapat berupa foto struk JPG, PNG, atau file PDF (Maks 10MB)
-                                        </p>
-                                    </div>
-                                </label>
+                                        <span class="text-xs font-bold">Ambil Foto Kamera</span>
+                                    </label>
+
+                                    <label
+                                        class="min-h-[48px] flex items-center justify-center gap-2.5 p-3 rounded-xl border border-dashed border-slate-300 bg-white hover:bg-slate-50 focus-within:ring-2 focus-within:ring-indigo-500 cursor-pointer transition text-slate-700"
+                                    >
+                                        <input
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                                            class="sr-only"
+                                            @change="handleReceiptFileChange(index, $event)"
+                                        />
+                                        <svg aria-hidden="true" class="w-5 h-5 shrink-0 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        <span class="text-xs font-bold">Pilih Galeri / PDF</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Baris Input Toko, Nominal, Tanggal -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <div>
+                                    <label :for="'receipt-merchant-' + index" class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        Nama Toko / Merchant <span class="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        :id="'receipt-merchant-' + index"
+                                        v-model="r.merchant"
+                                        type="text"
+                                        required
+                                        placeholder="Contoh: SPBU Pertamina / Apotek"
+                                        class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                                        :class="fieldErrors[`receipt_merchant_${index}`] ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label :for="'receipt-amount-' + index" class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        Nominal Nota (Rp) <span class="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        :id="'receipt-amount-' + index"
+                                        v-model.number="r.amount"
+                                        type="number"
+                                        inputmode="numeric"
+                                        min="1"
+                                        required
+                                        placeholder="Contoh: 150000"
+                                        class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        :class="fieldErrors[`receipt_amount_${index}`] ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
+                                    />
+                                </div>
+
+                                <div class="sm:col-span-2 lg:col-span-1">
+                                    <label :for="'receipt-date-' + index" class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        Tanggal Transaksi <span class="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        :id="'receipt-date-' + index"
+                                        v-model="r.transaction_date"
+                                        type="date"
+                                        required
+                                        class="scroll-mt-24 w-full text-base sm:text-xs min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                                        :class="fieldErrors[`receipt_date_${index}`] ? 'border-rose-400 ring-1 ring-rose-300' : 'border-slate-200'"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Column: Sticky Summary & Real-Time Ratio Analysis & Submit Card -->
+            <!-- Right Column: Desktop Sticky Summary & Real-Time Ratio Analysis -->
             <div class="lg:col-span-4 space-y-5">
-                <div class="sticky top-20 space-y-5">
-                    <!-- Real-Time BBM Efficiency Analysis Card (Hanya jika Kategori BBM) -->
+                <div class="lg:sticky lg:top-20 space-y-5">
+                    <!-- Real-Time BBM Efficiency Analysis Card -->
                     <div
                         v-if="form.claim_type === 'BBM'"
-                        class="rounded-3xl border transition p-5 shadow-xs space-y-4"
-                        :class="
-                            isRatioCompliant
-                                ? 'bg-white border-emerald-200'
-                                : 'bg-white border-amber-300'
-                        "
+                        class="hidden lg:block rounded-3xl border transition p-5 shadow-xs space-y-4 bg-white"
+                        :class="isRatioCompliant ? 'border-emerald-200' : 'border-amber-300'"
                     >
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
                                 <span
+                                    aria-hidden="true"
                                     class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
                                     :class="isRatioCompliant ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
                                 >
                                     ⚡
                                 </span>
                                 <div>
-                                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">
+                                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-800">
                                         Analisa Rasio BBM
-                                    </h4>
-                                    <p class="text-[10px] text-slate-400">
+                                    </h2>
+                                    <p class="text-[10px] text-slate-600">
                                         Kalkulasi Real-Time
                                     </p>
                                 </div>
@@ -594,7 +616,7 @@
                                 :class="
                                     isRatioCompliant
                                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
                                 "
                             >
                                 <span v-if="isRatioCompliant">✓ Sesuai</span>
@@ -602,33 +624,31 @@
                             </span>
                         </div>
 
-                        <!-- Grid Rasio vs Standar -->
                         <div class="grid grid-cols-2 gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/70 text-xs">
                             <div>
-                                <p class="text-[10px] text-slate-400 font-bold uppercase">Rasio Aktual</p>
+                                <p class="text-[10px] text-slate-600 font-bold uppercase">Rasio Aktual</p>
                                 <p
                                     class="font-black font-mono text-lg mt-0.5"
                                     :class="isRatioCompliant ? 'text-emerald-700' : 'text-amber-700'"
                                 >
                                     {{ computedKmLiter }} <span class="text-xs font-normal">KM/L</span>
                                 </p>
-                                <p class="text-[10px] text-slate-400 font-mono mt-0.5">
+                                <p class="text-[10px] text-slate-600 font-mono mt-0.5">
                                     {{ form.distance_km || 0 }} KM ÷ {{ form.fuel_liter || 0 }} L
                                 </p>
                             </div>
 
                             <div>
-                                <p class="text-[10px] text-slate-400 font-bold uppercase">Standar Kebijakan</p>
+                                <p class="text-[10px] text-slate-600 font-bold uppercase">Standar Kebijakan</p>
                                 <p class="font-black font-mono text-lg text-indigo-700 mt-0.5">
                                     {{ standardKmLiter }} <span class="text-xs font-normal">KM/L</span>
                                 </p>
-                                <p class="text-[10px] text-slate-400 mt-0.5">
+                                <p class="text-[10px] text-slate-600 mt-0.5">
                                     {{ selectedVehicle?.vehicle_type === 'CAR' ? 'Standar Mobil' : 'Standar Motor' }}
                                 </p>
                             </div>
                         </div>
 
-                        <!-- Alert Penjelasan Rasio -->
                         <div
                             class="text-xs p-3 rounded-xl flex items-start gap-2.5 leading-relaxed"
                             :class="
@@ -637,7 +657,7 @@
                                     : 'bg-amber-50/90 text-amber-900 border border-amber-200'
                             "
                         >
-                            <span class="text-sm shrink-0">{{ isRatioCompliant ? '✨' : '⚠️' }}</span>
+                            <span aria-hidden="true" class="text-sm shrink-0">{{ isRatioCompliant ? '✨' : '⚠️' }}</span>
                             <div class="text-[11px]">
                                 <span v-if="computedKmLiter <= 0">
                                     Masukkan KM Nota dan Liter Bensin untuk melihat hasil rasio efisiensi.
@@ -646,94 +666,123 @@
                                     Rasio <strong>{{ computedKmLiter }} KM/L</strong> memenuhi standar operasional ({{ standardKmLiter }} KM/L).
                                 </span>
                                 <span v-else>
-                                    Rasio <strong>{{ computedKmLiter }} KM/L</strong> lebih boros dari standar ({{ standardKmLiter }} KM/L). Akan otomatis diberi catatan review ke SPV & Manager.
+                                    Rasio <strong>{{ computedKmLiter }} KM/L</strong> lebih boros dari standar ({{ standardKmLiter }} KM/L). Akan otomatis diberi catatan review ke SPV &amp; Manager.
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Summary & Submission Card -->
-                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-800 pb-2 border-b border-slate-100 flex items-center justify-between">
+                    <!-- Desktop Summary & Submission Card -->
+                    <div class="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+                        <h2 class="text-xs font-black uppercase tracking-wider text-slate-800 pb-2 border-b border-slate-100 flex items-center justify-between">
                             <span>Ringkasan Pengajuan</span>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">
                                 {{ form.claim_type }}
                             </span>
-                        </h4>
+                        </h2>
 
-                        <!-- Rincian Data Ringkas -->
                         <div class="space-y-2.5 text-xs">
-                            <div class="flex items-center justify-between text-slate-500">
+                            <div class="flex items-center justify-between text-slate-600">
                                 <span>Tanggal Pengajuan:</span>
                                 <span class="font-bold text-slate-800">{{ form.claim_date || '-' }}</span>
                             </div>
 
-                            <div class="flex items-center justify-between text-slate-500">
+                            <div class="flex items-center justify-between text-slate-600">
                                 <span>Jumlah Nota:</span>
                                 <span class="font-bold text-slate-800">{{ receipts.length }} Nota Transaksi</span>
                             </div>
 
-                            <div v-if="form.claim_type === 'BBM'" class="flex items-center justify-between text-slate-500">
+                            <div v-if="form.claim_type === 'BBM'" class="flex items-center justify-between text-slate-600">
                                 <span>Total Jarak:</span>
                                 <span class="font-bold text-slate-800 font-mono">{{ form.distance_km || 0 }} KM</span>
                             </div>
 
-                            <div v-if="form.claim_type === 'BBM'" class="flex items-center justify-between text-slate-500">
+                            <div v-if="form.claim_type === 'BBM'" class="flex items-center justify-between text-slate-600">
                                 <span>Total Bensin:</span>
                                 <span class="font-bold text-slate-800 font-mono">{{ form.fuel_liter || 0 }} Liter</span>
                             </div>
 
                             <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
                                 <span class="font-bold text-slate-700">Total Klaim:</span>
-                                <span class="text-xl font-black font-mono text-indigo-700">
+                                <span class="text-xl font-black font-mono tabular-nums text-indigo-700">
                                     Rp {{ formatNumber(totalReceiptsAmount) }}
                                 </span>
                             </div>
                         </div>
 
-                        <!-- Tombol Aksi: Ajukan & Simpan Draft -->
-                        <div class="pt-2 space-y-2.5">
+                        <!-- Desktop & Tablet Summary Submit Buttons -->
+                        <div class="hidden md:block pt-2 space-y-2.5">
                             <button
                                 type="submit"
-                                :disabled="submitting || totalReceiptsAmount <= 0"
+                                :disabled="submitting"
                                 class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <svg
                                     v-if="submitting"
+                                    aria-hidden="true"
                                     class="animate-spin h-4 w-4 text-white"
                                     fill="none"
                                     viewBox="0 0 24 24"
                                 >
-                                    <circle
-                                        class="opacity-25"
-                                        cx="12"
-                                        cy="12"
-                                        r="10"
-                                        stroke="currentColor"
-                                        stroke-width="4"
-                                    ></circle>
-                                    <path
-                                        class="opacity-75"
-                                        fill="currentColor"
-                                        d="M4 12a8 8 0 018-8v8H4z"
-                                    ></path>
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                                 </svg>
-                                <span>Ajukan Klaim Sekarang</span>
+                                <span>{{ hasPendingGps ? 'Menunggu GPS...' : 'Ajukan Klaim Sekarang' }}</span>
                             </button>
 
                             <button
                                 type="button"
                                 @click="submitClaim(false)"
-                                :disabled="submitting || totalReceiptsAmount <= 0"
+                                :disabled="submitting"
                                 class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 Simpan sebagai Draft
                             </button>
                         </div>
 
-                        <p class="text-[10px] text-slate-400 text-center leading-tight pt-1">
+                        <p class="text-[10px] text-slate-600 text-center leading-tight pt-1">
                             Data spedometer dan nota diverifikasi oleh sistem serta diaudit berjenjang.
                         </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Sticky Bottom Submit Bar (md:hidden aligns with AppLayout sidebar visibility) -->
+            <div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-4 py-3 shadow-lg">
+                <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Total Klaim</p>
+                        <p class="text-base font-black font-mono tabular-nums text-indigo-700 truncate">
+                            Rp {{ formatNumber(totalReceiptsAmount) }}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            @click="submitClaim(false)"
+                            :disabled="submitting"
+                            class="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition disabled:opacity-50"
+                        >
+                            Draft
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="submitting"
+                            class="min-h-[44px] px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-md transition flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                            <svg
+                                v-if="submitting"
+                                aria-hidden="true"
+                                class="animate-spin h-4 w-4 text-white"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                            >
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                            </svg>
+                            <span>{{ hasPendingGps ? 'GPS...' : 'Ajukan' }}</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -742,7 +791,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import api from "../api/client";
@@ -753,10 +802,23 @@ const authStore = useAuthStore();
 const submitting = ref(false);
 const vehicles = ref([]);
 const bbmStandards = ref([]);
+const vehiclesLoadError = ref("");
+const formErrors = ref([]);
+const fieldErrors = reactive({});
 
 // Role-based privilege: KM Terakhir is strictly LOCKED unless user is ADMIN
 const canEditLastOdometer = computed(() => {
     return authStore.user?.roles?.includes("ADMIN") || false;
+});
+
+// Lock baseline input for non-admins when selected vehicle already has server odometer history
+const hasServerBaseline = computed(() => {
+    const base = selectedVehicle.value?.last_odometer_km;
+    return base !== null && base !== undefined;
+});
+
+const showLastOdometerInput = computed(() => {
+    return canEditLastOdometer.value || !hasServerBaseline.value;
 });
 
 const form = reactive({
@@ -777,8 +839,12 @@ const receipts = ref([
         transaction_date: new Date().toISOString().split("T")[0],
         file: null,
         previewUrl: null,
+        gpsData: null,
+        gpsLoading: false,
     },
 ]);
+
+const hasPendingGps = computed(() => receipts.value.some((r) => r.gpsLoading));
 
 const computedKmLiter = computed(() => {
     if (form.distance_km > 0 && form.fuel_liter > 0) {
@@ -793,21 +859,16 @@ const totalReceiptsAmount = computed(() => {
 
 const descriptionPlaceholder = computed(() => {
     if (form.claim_type === "BBM") {
-        return "Contoh: Supervisi jaringan dari Toko Cabang Barat ke Toko Cabang Timur";
+        return "Contoh: Supervisi jaringan dari Toko A ke Toko B";
     }
     if (form.claim_type === "TOL") {
-        return "Contoh: Biaya e-Toll operasional perjalanan antar toko via Tol Gempol-Pasuruan";
+        return "Contoh: e-Toll perjalanan antar toko via Tol Gempol-Pasuruan";
     }
-    return "Contoh: Penggantian biaya rawat jalan & obat resep dokter di RS Mitra";
+    return "Contoh: Penggantian biaya rawat jalan & obat resep dokter";
 });
 
 const selectedVehicle = computed(() => {
     return vehicles.value.find((item) => item.id === form.vehicle_id);
-});
-
-const selectedVehicleName = computed(() => {
-    const v = selectedVehicle.value;
-    return v ? `${v.name} (${v.plate_number})` : "-";
 });
 
 const standardKmLiter = computed(() => {
@@ -820,22 +881,16 @@ const standardKmLiter = computed(() => {
     return vType === "CAR" ? 13 : 40;
 });
 
-const bbmVarianceKmLiter = computed(() => {
-    if (computedKmLiter.value <= 0 || standardKmLiter.value <= 0) return 0;
-    return Math.round((computedKmLiter.value - standardKmLiter.value) * 100) / 100;
-});
-
 const isRatioCompliant = computed(() => {
     if (computedKmLiter.value <= 0) return true;
     const std = standardKmLiter.value;
     if (std <= 0) return true;
     const diff = computedKmLiter.value - std;
     if (diff >= 0) return true;
-    // Tolerance within 10% below standard
+    // Match ClaimBbmDetail::getComplianceStatusAttribute 10% tolerance
     return diff / std >= -0.1;
 });
 
-// Auto calculate distance_km when current_odometer_km or last_odometer_km changes
 watch(
     [() => form.current_odometer_km, () => form.last_odometer_km],
     ([currKm, lastKm]) => {
@@ -848,11 +903,7 @@ watch(
             lastKm !== ""
         ) {
             const diff = Number(currKm) - Number(lastKm);
-            if (diff >= 0) {
-                form.distance_km = Math.round(diff * 10) / 10;
-            } else {
-                form.distance_km = 0;
-            }
+            form.distance_km = diff >= 0 ? Math.round(diff * 10) / 10 : 0;
         }
     }
 );
@@ -860,16 +911,8 @@ watch(
 function onVehicleChange() {
     if (!form.vehicle_id) return;
     const v = vehicles.value.find((item) => item.id === form.vehicle_id);
-    if (v && v.last_odometer_km !== null && v.last_odometer_km !== undefined) {
-        form.last_odometer_km = Number(v.last_odometer_km);
-        if (
-            form.current_odometer_km !== null &&
-            form.current_odometer_km !== undefined &&
-            form.current_odometer_km !== ""
-        ) {
-            const diff = Number(form.current_odometer_km) - Number(form.last_odometer_km);
-            form.distance_km = diff > 0 ? Math.round(diff * 10) / 10 : 0;
-        }
+    if (v) {
+        form.last_odometer_km = v.last_odometer_km != null ? Number(v.last_odometer_km) : null;
     }
 }
 
@@ -892,7 +935,7 @@ function removeReceipt(index) {
     receipts.value.splice(index, 1);
 }
 
-// Function to burn GPS coordinates & Timestamp onto image canvas
+// Downscale large mobile photos to <= 1600px and burn GPS/timestamp watermark as JPEG
 async function addWatermarkToImage(file, coords, merchant) {
     if (!file.type.startsWith("image/")) return file;
 
@@ -901,76 +944,67 @@ async function addWatermarkToImage(file, coords, merchant) {
         reader.onload = (e) => {
             const img = new Image();
             img.onload = () => {
+                const maxDim = 1600;
+                const largest = Math.max(img.width, img.height);
+                const scale = largest > maxDim ? maxDim / largest : 1;
                 const canvas = document.createElement("canvas");
-                canvas.width = img.width;
-                canvas.height = img.height;
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
                 const ctx = canvas.getContext("2d");
 
-                // Draw base image
-                ctx.drawImage(img, 0, 0);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-                // Calculate font size relative to image dimensions
                 const fontSize = Math.max(14, Math.round(canvas.width * 0.024));
                 const lineHeight = fontSize * 1.35;
                 const pad = fontSize * 0.9;
                 const bannerHeight = lineHeight * 3 + pad * 2;
 
-                // Draw dark translucent banner at bottom
                 ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
                 ctx.fillRect(0, canvas.height - bannerHeight, canvas.width, bannerHeight);
 
-                // Draw accent color border line at top of banner
                 ctx.fillStyle = coords.latitude ? "#10b981" : "#f59e0b";
                 ctx.fillRect(0, canvas.height - bannerHeight, canvas.width, Math.max(3, Math.round(fontSize * 0.2)));
 
-                // Text styles
                 ctx.textBaseline = "top";
-
-                // Line 1: Header / Title
                 ctx.font = `bold ${Math.round(fontSize * 1.05)}px sans-serif`;
                 ctx.fillStyle = "#ffffff";
                 const now = new Date();
-                const timeStr = now.toLocaleDateString("id-ID", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                }) + " " + now.toLocaleTimeString("id-ID", { hour12: false }) + " WIB";
+                const timeStr =
+                    now.toLocaleDateString("id-ID", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                    }) +
+                    " " +
+                    now.toLocaleTimeString("id-ID", { hour12: false }) +
+                    " WIB";
 
                 const headerText = coords.latitude
                     ? "📍 BUKTI LOKASI TRANSAKSI SPBU • KLAIM EDP"
                     : "⏰ BUKTI TRANSAKSI OPERASIONAL • KLAIM EDP";
                 ctx.fillText(headerText, pad, canvas.height - bannerHeight + pad);
 
-                // Line 2: Coordinates (Lat & Long)
                 ctx.font = `bold ${fontSize}px monospace`;
                 ctx.fillStyle = coords.latitude ? "#34d399" : "#fbbf24";
-                let gpsText = "";
-                if (coords.latitude && coords.longitude) {
-                    const accStr = coords.accuracy ? ` (Akurasi: ±${Math.round(coords.accuracy)}m)` : "";
-                    gpsText = `GPS: ${Number(coords.latitude).toFixed(6)}, ${Number(coords.longitude).toFixed(6)}${accStr}`;
-                } else {
-                    gpsText = "GPS: Koordinat tidak tersedia (Izin lokasi dinonaktifkan)";
-                }
+                const accStr = coords.accuracy ? ` (Akurasi: ±${Math.round(coords.accuracy)}m)` : "";
+                const gpsText =
+                    coords.latitude && coords.longitude
+                        ? `GPS: ${Number(coords.latitude).toFixed(6)}, ${Number(coords.longitude).toFixed(6)}${accStr}`
+                        : "GPS: Koordinat tidak tersedia (Izin lokasi dinonaktifkan)";
                 ctx.fillText(gpsText, pad, canvas.height - bannerHeight + pad + lineHeight);
 
-                // Line 3: Timestamp & Company Tag
                 ctx.font = `normal ${Math.round(fontSize * 0.9)}px sans-serif`;
                 ctx.fillStyle = "#cbd5e1";
                 const merchText = merchant ? ` • ${merchant}` : "";
-                const footerText = `Waktu: ${timeStr}${merchText} • PT. INDOMARCO PRISMATAMA`;
-                ctx.fillText(footerText, pad, canvas.height - bannerHeight + pad + lineHeight * 2);
+                ctx.fillText(`Waktu: ${timeStr}${merchText} • PT. INDOMARCO PRISMATAMA`, pad, canvas.height - bannerHeight + pad + lineHeight * 2);
 
+                const jpegName = (file.name || "nota").replace(/\.[^.]+$/, "") + ".jpg";
                 canvas.toBlob(
                     (blob) => {
-                        if (blob) {
-                            const stampedFile = new File([blob], file.name, { type: "image/jpeg" });
-                            resolve(stampedFile);
-                        } else {
-                            resolve(file);
-                        }
+                        resolve(blob ? new File([blob], jpegName, { type: "image/jpeg" }) : file);
                     },
                     "image/jpeg",
-                    0.92
+                    0.85
                 );
             };
             img.onerror = () => resolve(file);
@@ -981,20 +1015,45 @@ async function addWatermarkToImage(file, coords, merchant) {
     });
 }
 
+function applyStampedFile(index, expectedTokenFile, stampedFile, coords) {
+    const target = receipts.value[index];
+    if (!target || target.file !== expectedTokenFile) {
+        return;
+    }
+    if (stampedFile !== expectedTokenFile && target.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+        target.previewUrl = URL.createObjectURL(stampedFile);
+    }
+    target.file = stampedFile;
+    target.gpsData = coords;
+    target.gpsLoading = false;
+}
+
 async function handleReceiptFileChange(index, event) {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
 
-    if (receipts.value[index].previewUrl) {
-        URL.revokeObjectURL(receipts.value[index].previewUrl);
+    if (file.size > 10 * 1024 * 1024) {
+        setErrors([`Ukuran file Nota #${index + 1} melebihi batas maksimal 10 MB.`], null);
+        return;
     }
 
-    receipts.value[index].gpsLoading = true;
-    receipts.value[index].gpsData = null;
+    const item = receipts.value[index];
+    if (item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
+    }
+
+    // Show preview immediately so GPS latency never leaves mobile users staring at an empty dropbox
+    item.file = file;
+    item.previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
+    item.gpsData = null;
 
     const nowIso = new Date().toISOString();
 
     if (navigator.geolocation && file.type.startsWith("image/")) {
+        item.gpsLoading = true;
         navigator.geolocation.getCurrentPosition(
             async (pos) => {
                 const coords = {
@@ -1003,49 +1062,37 @@ async function handleReceiptFileChange(index, event) {
                     accuracy: pos.coords.accuracy,
                     captured_at: nowIso,
                 };
-                const stampedFile = await addWatermarkToImage(file, coords, receipts.value[index].merchant);
-                receipts.value[index].file = stampedFile;
-                receipts.value[index].previewUrl = URL.createObjectURL(stampedFile);
-                receipts.value[index].gpsData = coords;
-                receipts.value[index].gpsLoading = false;
+                const stamped = await addWatermarkToImage(file, coords, item.merchant);
+                applyStampedFile(index, file, stamped, coords);
             },
             async () => {
-                // GPS error or permission denied fallback
-                const coords = {
-                    latitude: null,
-                    longitude: null,
-                    accuracy: null,
-                    captured_at: nowIso,
-                };
-                const stampedFile = await addWatermarkToImage(file, coords, receipts.value[index].merchant);
-                receipts.value[index].file = stampedFile;
-                receipts.value[index].previewUrl = URL.createObjectURL(stampedFile);
-                receipts.value[index].gpsData = coords;
-                receipts.value[index].gpsLoading = false;
+                const coords = { latitude: null, longitude: null, accuracy: null, captured_at: nowIso };
+                const stamped = await addWatermarkToImage(file, coords, item.merchant);
+                applyStampedFile(index, file, stamped, coords);
             },
             { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
+    } else if (file.type.startsWith("image/")) {
+        item.gpsLoading = true;
+        const coords = { latitude: null, longitude: null, accuracy: null, captured_at: nowIso };
+        const stamped = await addWatermarkToImage(file, coords, item.merchant);
+        applyStampedFile(index, file, stamped, coords);
     } else {
-        receipts.value[index].file = file;
-        receipts.value[index].previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
-        receipts.value[index].gpsData = {
-            latitude: null,
-            longitude: null,
-            accuracy: null,
-            captured_at: nowIso,
-        };
-        receipts.value[index].gpsLoading = false;
+        item.gpsData = { latitude: null, longitude: null, accuracy: null, captured_at: nowIso };
+        item.gpsLoading = false;
     }
 }
 
 function removeReceiptFile(index) {
-    if (receipts.value[index].previewUrl) {
-        URL.revokeObjectURL(receipts.value[index].previewUrl);
+    const item = receipts.value[index];
+    if (!item) return;
+    if (item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
     }
-    receipts.value[index].file = null;
-    receipts.value[index].previewUrl = null;
-    receipts.value[index].gpsData = null;
-    receipts.value[index].gpsLoading = false;
+    item.file = null;
+    item.previewUrl = null;
+    item.gpsData = null;
+    item.gpsLoading = false;
 }
 
 function formatFileSize(bytes) {
@@ -1056,68 +1103,89 @@ function formatFileSize(bytes) {
     return (bytes / Math.pow(k, i)).toFixed(1) + " " + sizes[i];
 }
 
+function clearErrors() {
+    formErrors.value = [];
+    Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k]);
+}
+
+function setErrors(errors, firstElementId) {
+    formErrors.value = errors;
+    nextTick(() => {
+        const el = (firstElementId && document.getElementById(firstElementId)) || document.getElementById("claim-form-error");
+        if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (typeof el.focus === "function" && firstElementId) {
+                el.focus({ preventScroll: true });
+            }
+        }
+    });
+}
+
 function validateForm() {
+    clearErrors();
+    const errors = [];
+    let firstElementId = null;
+    const flag = (key, msg, elId) => {
+        fieldErrors[key] = true;
+        errors.push(msg);
+        if (!firstElementId) firstElementId = elId;
+    };
+
     if (!form.claim_type) {
-        alert("Mohon pilih kategori klaim reimbursement.");
-        return false;
+        flag("claim_type", "Pilih kategori klaim reimbursement.", "claim-type-label");
     }
     if (!form.claim_date) {
-        alert("Mohon isi tanggal klaim.");
-        return false;
+        flag("claim_date", "Tanggal klaim wajib diisi.", "claim-date");
     }
     if (!form.description || !form.description.trim()) {
-        alert("Mohon isi keperluan / deskripsi klaim.");
-        return false;
+        flag("description", "Keperluan / rute klaim wajib diisi.", "claim-description");
     }
 
     if (form.claim_type === "BBM") {
         if (!form.vehicle_id) {
-            alert("Mohon pilih kendaraan dinas operasional.");
-            return false;
+            flag("vehicle_id", "Pilih kendaraan dinas operasional.", "claim-vehicle");
         }
         if (
             form.current_odometer_km !== null &&
             form.last_odometer_km !== null &&
             Number(form.current_odometer_km) < Number(form.last_odometer_km)
         ) {
-            alert(
-                "Posisi KM spedometer saat ini tidak boleh lebih kecil dari KM spedometer terakhir."
-            );
-            return false;
+            flag("current_odometer_km", "KM Nota Sekarang tidak boleh lebih kecil dari KM Terakhir.", "current-odometer");
         }
         if (!form.distance_km || form.distance_km <= 0) {
-            alert(
-                "Mohon masukkan posisi KM spedometer saat ini pada nota agar jarak tempuh terhitung otomatis."
-            );
-            return false;
+            const targetId = showLastOdometerInput.value ? "distance-km" : "current-odometer";
+            flag("distance_km", "Masukkan KM Nota Sekarang yang lebih besar dari KM Terakhir.", targetId);
         }
         if (!form.fuel_liter || form.fuel_liter <= 0) {
-            alert("Mohon isi jumlah bensin terisi (liter) sesuai dengan nota.");
-            return false;
+            flag("fuel_liter", "Isi jumlah bensin terisi (liter) sesuai nota SPBU.", "fuel-liter");
         }
     }
 
     if (receipts.value.length === 0) {
-        alert("Mohon lampirkan minimal 1 bukti nota transaksi.");
-        return false;
+        errors.push("Lampirkan minimal 1 nota transaksi.");
+        if (!firstElementId) firstElementId = "receipts-section";
     }
 
-    for (let i = 0; i < receipts.value.length; i++) {
-        const r = receipts.value[i];
+    receipts.value.forEach((r, i) => {
+        if (r.gpsLoading) {
+            errors.push(`Nota #${i + 1} masih memproses stempel lokasi GPS, tunggu beberapa detik.`);
+            if (!firstElementId) firstElementId = "receipts-section";
+        }
         if (!r.merchant || !r.merchant.trim()) {
-            alert(`Mohon lengkapi Nama Toko / Merchant pada Nota #${i + 1}.`);
-            return false;
+            flag(`receipt_merchant_${i}`, `Nama Toko / Merchant pada Nota #${i + 1} wajib diisi.`, `receipt-merchant-${i}`);
         }
         if (!r.amount || Number(r.amount) <= 0) {
-            alert(`Mohon isi nominal nota yang valid pada Nota #${i + 1}.`);
-            return false;
+            flag(`receipt_amount_${i}`, `Nominal Rupiah pada Nota #${i + 1} harus lebih dari 0.`, `receipt-amount-${i}`);
         }
         if (!r.transaction_date) {
-            alert(`Mohon isi tanggal transaksi pada Nota #${i + 1}.`);
-            return false;
+            flag(`receipt_date_${i}`, `Tanggal transaksi pada Nota #${i + 1} wajib diisi.`, `receipt-date-${i}`);
         }
-    }
+    });
 
+    if (errors.length > 0) {
+        setErrors(errors, firstElementId);
+        return false;
+    }
     return true;
 }
 
@@ -1125,22 +1193,37 @@ async function submitClaim(directSubmit = true) {
     if (!validateForm()) return;
 
     submitting.value = true;
+    let createdClaimId = null;
+    let finalized = false;
+
+    const claimPayload = {
+        claim_type: form.claim_type,
+        claim_date: form.claim_date,
+        description: form.description,
+    };
+    if (form.claim_type === "BBM") {
+        Object.assign(claimPayload, {
+            vehicle_id: form.vehicle_id,
+            last_odometer_km: form.last_odometer_km,
+            current_odometer_km: form.current_odometer_km,
+            distance_km: form.distance_km,
+            fuel_liter: form.fuel_liter,
+        });
+    }
+
     try {
         // 1. Create claim
-        const claimRes = await api.post("/claims", form);
+        const claimRes = await api.post("/claims", claimPayload);
         const createdClaim = claimRes.data.data;
+        createdClaimId = createdClaim?.id || null;
 
         // 2. Add receipts & upload linked photos
         for (const r of receipts.value) {
-            const receiptPayload = {
+            const recRes = await api.post(`/claims/${createdClaim.id}/receipts`, {
                 merchant: r.merchant,
                 amount: r.amount,
                 transaction_date: r.transaction_date,
-            };
-            const recRes = await api.post(
-                `/claims/${createdClaim.id}/receipts`,
-                receiptPayload
-            );
+            });
             const createdReceipt = recRes.data.data;
 
             if (r.file) {
@@ -1158,13 +1241,9 @@ async function submitClaim(directSubmit = true) {
                         formData.append("captured_at", r.gpsData.captured_at);
                     }
                 }
-                await api.post(
-                    `/claims/${createdClaim.id}/documents`,
-                    formData,
-                    {
-                        headers: { "Content-Type": "multipart/form-data" },
-                    }
-                );
+                await api.post(`/claims/${createdClaim.id}/documents`, formData, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
             }
         }
 
@@ -1175,9 +1254,17 @@ async function submitClaim(directSubmit = true) {
             });
         }
 
+        finalized = true;
         router.push(`/claims/${createdClaim.id}`);
     } catch (err) {
-        alert(err.response?.data?.message || "Gagal menyimpan klaim.");
+        if (createdClaimId && !finalized) {
+            await api.delete(`/claims/${createdClaimId}`).catch(() => {});
+        }
+        const serverErrors = Object.values(err.response?.data?.errors || {}).flat();
+        const messages = serverErrors.length > 0
+            ? serverErrors
+            : [err.response?.data?.message || "Gagal menyimpan klaim."];
+        setErrors(messages, null);
     } finally {
         submitting.value = false;
     }
@@ -1189,38 +1276,40 @@ function formatNumber(num) {
 
 const myAssignedVehicle = computed(() => {
     return vehicles.value.find(
-        (v) =>
-            v.id === form.vehicle_id &&
-            v.assigned_user_id === authStore.user?.id
+        (v) => v.id === form.vehicle_id && v.assigned_user_id === authStore.user?.id
     );
 });
 
-onMounted(async () => {
-    try {
-        const [vehRes, stdRes] = await Promise.allSettled([
-            api.get("/vehicles"),
-            api.get("/bbm/standards"),
-        ]);
-        if (vehRes.status === "fulfilled") {
-            vehicles.value = vehRes.value.data.data || [];
-            if (vehicles.value.length > 0) {
-                // Prioritize vehicle assigned to the logged-in EDP Operasional user
-                const assigned = vehicles.value.find(
-                    (v) => v.assigned_user_id === authStore.user?.id
-                );
-                if (assigned) {
-                    form.vehicle_id = assigned.id;
-                } else {
-                    form.vehicle_id = vehicles.value[0].id;
-                }
-                onVehicleChange();
-            }
+async function loadInitialData() {
+    vehiclesLoadError.value = "";
+    const [vehRes, stdRes] = await Promise.allSettled([
+        api.get("/vehicles"),
+        api.get("/bbm/standards"),
+    ]);
+
+    if (vehRes.status === "fulfilled") {
+        vehicles.value = vehRes.value.data.data || [];
+        if (vehicles.value.length > 0 && !form.vehicle_id) {
+            const assigned = vehicles.value.find((v) => v.assigned_user_id === authStore.user?.id);
+            form.vehicle_id = assigned ? assigned.id : vehicles.value[0].id;
+            onVehicleChange();
         }
-        if (stdRes.status === "fulfilled") {
-            bbmStandards.value = stdRes.value.data.data || [];
-        }
-    } catch (e) {
-        // ignore
+    } else {
+        vehiclesLoadError.value = "Daftar kendaraan gagal dimuat. Periksa koneksi lalu coba lagi.";
     }
+
+    if (stdRes.status === "fulfilled") {
+        bbmStandards.value = stdRes.value.data.data || [];
+    }
+}
+
+onMounted(() => {
+    loadInitialData();
+});
+
+onUnmounted(() => {
+    receipts.value.forEach((r) => {
+        if (r.previewUrl) URL.revokeObjectURL(r.previewUrl);
+    });
 });
 </script>
