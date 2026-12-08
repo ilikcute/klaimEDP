@@ -12,8 +12,12 @@ class ReceiptController extends Controller
 {
     public function __construct(protected AuditService $auditService) {}
 
-    public function index(Claim $claim): JsonResponse
+    public function index(Request $request, Claim $claim): JsonResponse
     {
+        if (!$claim->canBeViewedBy($request->user())) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
         return response()->json([
             'success' => true,
             'data' => $claim->receipts()->with('documents')->get(),
@@ -31,7 +35,7 @@ class ReceiptController extends Controller
             ], 422);
         }
 
-        if ($claim->requester_id !== $user->id && !$user->hasRole(['ADMIN', 'EDP_ADM'])) {
+        if (!$claim->canBeEditedBy($user)) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -60,6 +64,10 @@ class ReceiptController extends Controller
     {
         $user = $request->user();
 
+        if ($receipt->claim_id !== $claim->id) {
+            abort(404);
+        }
+
         if (!$claim->current_state->isEditable()) {
             return response()->json([
                 'success' => false,
@@ -67,7 +75,7 @@ class ReceiptController extends Controller
             ], 422);
         }
 
-        if ($claim->requester_id !== $user->id && !$user->hasRole(['ADMIN', 'EDP_ADM'])) {
+        if (!$claim->canBeEditedBy($user)) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -97,6 +105,10 @@ class ReceiptController extends Controller
     {
         $user = $request->user();
 
+        if ($receipt->claim_id !== $claim->id) {
+            abort(404);
+        }
+
         if (!$claim->current_state->isEditable()) {
             return response()->json([
                 'success' => false,
@@ -104,7 +116,7 @@ class ReceiptController extends Controller
             ], 422);
         }
 
-        if ($claim->requester_id !== $user->id && !$user->hasRole(['ADMIN', 'EDP_ADM'])) {
+        if (!$claim->canBeEditedBy($user)) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 

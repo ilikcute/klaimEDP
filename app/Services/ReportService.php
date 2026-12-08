@@ -24,11 +24,9 @@ class ReportService
 
         $totalClaims = (clone $query)->count();
         $totalAmount = (float)(clone $query)->sum('total_amount');
-        
+
         $paidAmount = (float)Payment::where('status', 'PAID')
-            ->when(!$user->hasRole(['ADMIN', 'FINANCE', 'EDP_MANAGER', 'DBM', 'BM']), function ($q) use ($user) {
-                $q->whereHas('claim', fn($c) => $c->where('requester_id', $user->id));
-            })
+            ->whereHas('claim', fn ($c) => $c->forUser($user))
             ->sum('amount');
 
         $pendingClaims = (clone $query)->whereNotIn('current_state', [
@@ -40,36 +38,76 @@ class ReportService
             ClaimState::SUPERVISOR_VERIFICATION, ClaimState::MANAGER_VERIFICATION, ClaimState::FINANCE_VERIFICATION
         ])->count();
 
-        $slaAtRisk = SlaInstance::where('status', SlaStatus::AT_RISK)
-            ->whereNull('completed_at')
-            ->count();
+        $now = now();
+        $slaBaseQuery = SlaInstance::whereHas('claim', fn ($q) => $q->forUser($user));
+        $openSla = (clone $slaBaseQuery)->whereNull('completed_at')->get(['started_at', 'due_at']);
+        $openBreached = $openSla->filter(fn ($s) => $now->isAfter($s->due_at))->count();
+        $slaAtRisk = $openSla->filter(function ($s) use ($now) {
+            if ($now->isAfter($s->due_at)) {
+                return false;
+            }
+            $totalMinutes = $s->started_at->diffInMinutes($s->due_at);
+            $remainingMinutes = $now->diffInMinutes($s->due_at);
 
-        $slaBreached = SlaInstance::where('status', SlaStatus::BREACHED)->count();
+            return $totalMinutes > 0 && ($remainingMinutes / $totalMinutes) <= 0.25;
+        })->count();
 
-        // Calculate average processing days for paid claims
-        $paidClaims = Claim::where('current_state', ClaimState::PAID)
+        $slaBreached = (clone $slaBaseQuery)
+            ->whereNotNull('completed_at')
+            ->where('status', SlaStatus::BREACHED)
+            ->count() + $openBreached;
+
+        // Calculate average processing days for paid claims visible to the user
+        $paidClaims = Claim::query()
+            ->forUser($user)
+            ->where('current_state', ClaimState::PAID)
             ->whereNotNull('submitted_at')
             ->whereNotNull('paid_at')
-            ->get();
+            ->get(['submitted_at', 'paid_at']);
 
         $avgDays = 0;
         if ($paidClaims->count() > 0) {
             $totalDays = $paidClaims->reduce(function ($carry, $item) {
-                return $carry + $item->submitted_at->diffInDays($item->paid_at);
+                return $carry + abs($item->submitted_at->diffInDays($item->paid_at));
             }, 0);
             $avgDays = round($totalDays / $paidClaims->count(), 1);
+        }
+
+        // Single grouped query for category distribution chart
+        $typeRows = (clone $query)
+            ->whereNotIn('current_state', [ClaimState::REJECTED, ClaimState::CANCELLED])
+            ->selectRaw('claim_type, COUNT(*) as claim_count, COALESCE(SUM(total_amount), 0) as total_amount')
+            ->groupBy('claim_type')
+            ->get()
+            ->keyBy(fn ($row) => $row->claim_type instanceof ClaimType ? $row->claim_type->value : (string) $row->claim_type);
+
+        $activeTotal = (float) $typeRows->sum('total_amount');
+        $byType = [];
+        foreach ([ClaimType::BBM, ClaimType::TOL, ClaimType::HEALTH] as $type) {
+            $row = $typeRows->get($type->value);
+            $sum = $row ? (float) $row->total_amount : 0.0;
+            $count = $row ? (int) $row->claim_count : 0;
+            $byType[] = [
+                'type' => $type->value,
+                'label' => $type->label(),
+                'count' => $count,
+                'total_amount' => $sum,
+                'percentage' => $activeTotal > 0 ? round(($sum / $activeTotal) * 100, 1) : 0,
+            ];
         }
 
         return [
             'total_claims' => $totalClaims,
             'total_amount' => $totalAmount,
             'paid_amount' => $paidAmount,
+            'realization_percent' => $totalAmount > 0 ? round(($paidAmount / $totalAmount) * 100, 1) : 0,
             'pending_claims' => $pendingClaims,
             'pending_approval' => $pendingApproval,
             'pending_verification' => $pendingVerification,
             'sla_at_risk' => $slaAtRisk,
             'sla_breached' => $slaBreached,
             'average_processing_days' => $avgDays,
+            'by_type' => $byType,
         ];
     }
 
@@ -94,7 +132,8 @@ class ReportService
             $query->where('requester_id', $filters['requester_id']);
         }
 
-        $claims = $query->paginate($filters['per_page'] ?? 25);
+        $perPage = min(max((int) ($filters['per_page'] ?? 25), 1), 100);
+        $claims = $query->paginate($perPage);
 
         return [
             'data' => $claims->items(),
@@ -137,6 +176,7 @@ class ReportService
 
     public function getHistoricalTrendReport(int $months = 6): array
     {
+        $months = max(1, min($months, 36));
         $trend = [];
         for ($i = $months - 1; $i >= 0; $i--) {
             $date = Carbon::now()->subMonths($i);
@@ -145,7 +185,8 @@ class ReportService
             $label = $date->translatedFormat('M Y');
 
             $claims = Claim::whereYear('claim_date', $year)
-                ->whereMonth('claim_date', $month);
+                ->whereMonth('claim_date', $month)
+                ->whereNotIn('current_state', [ClaimState::REJECTED, ClaimState::CANCELLED]);
 
             $count = (clone $claims)->count();
             $claimedAmount = (float)(clone $claims)->sum('total_amount');
@@ -173,21 +214,35 @@ class ReportService
 
     public function getSlaReport(): array
     {
-        $totalInstances = SlaInstance::count();
-        $onTime = SlaInstance::where('status', SlaStatus::ON_TIME)->count();
-        $atRisk = SlaInstance::where('status', SlaStatus::AT_RISK)->count();
-        $breached = SlaInstance::where('status', SlaStatus::BREACHED)->count();
+        $now = now();
+        $allInstances = SlaInstance::get(['status', 'started_at', 'due_at', 'completed_at', 'duration_minutes']);
+        $totalInstances = $allInstances->count();
+        $onTime = 0;
+        $atRisk = 0;
+        $breached = 0;
 
-        $durations = SlaInstance::whereNotNull('duration_minutes')
-            ->orderBy('duration_minutes')
+        foreach ($allInstances as $inst) {
+            $effectiveStatus = $inst->calculateStatus();
+            if ($effectiveStatus === SlaStatus::BREACHED) {
+                $breached++;
+            } elseif ($effectiveStatus === SlaStatus::AT_RISK) {
+                $atRisk++;
+            } else {
+                $onTime++;
+            }
+        }
+
+        $durations = $allInstances->whereNotNull('duration_minutes')
             ->pluck('duration_minutes')
+            ->sort()
+            ->values()
             ->toArray();
 
         $avgMinutes = count($durations) > 0 ? array_sum($durations) / count($durations) : 0;
         $median = $this->calculatePercentile($durations, 50);
         $p90 = $this->calculatePercentile($durations, 90);
 
-        // Stage breakdown
+        // Stage breakdown (counts both completed breaches and open overdue instances)
         $stageBreakdown = DB::table('sla_instances')
             ->join('workflow_stages', 'sla_instances.workflow_stage_id', '=', 'workflow_stages.id')
             ->select(
@@ -195,8 +250,9 @@ class ReportService
                 'workflow_stages.code as stage_code',
                 DB::raw('COUNT(*) as total'),
                 DB::raw('AVG(duration_minutes) as avg_duration'),
-                DB::raw('SUM(CASE WHEN sla_instances.status = "BREACHED" THEN 1 ELSE 0 END) as breached_count')
+                DB::raw("SUM(CASE WHEN sla_instances.status = 'BREACHED' OR (sla_instances.completed_at IS NULL AND sla_instances.due_at < ?) THEN 1 ELSE 0 END) as breached_count")
             )
+            ->addBinding($now, 'select')
             ->groupBy('workflow_stages.id', 'workflow_stages.name', 'workflow_stages.code')
             ->get();
 
@@ -261,8 +317,8 @@ class ReportService
         $totalLiter = $bbmDetails->sum('fuel_liter');
         $avgKmLiter = $totalLiter > 0 ? round($totalKm / $totalLiter, 2) : 0;
 
-        $compliantCount = $bbmDetails->filter(fn($b) => $b->variance_km_per_liter >= 0)->count();
-        $belowCount = $bbmDetails->filter(fn($b) => $b->variance_km_per_liter < 0)->count();
+        $compliantCount = $bbmDetails->filter(fn($b) => $b->compliance_status === 'COMPLIANT')->count();
+        $belowCount = $bbmDetails->filter(fn($b) => $b->compliance_status !== 'COMPLIANT')->count();
         $total = $bbmDetails->count();
 
         return [
@@ -291,26 +347,54 @@ class ReportService
     public function getHealthReport(?int $year = null): array
     {
         $year = $year ?: (int)date('Y');
-        $policy = HealthPolicy::getActivePolicy("{$year}-01-01");
+        $policy = HealthPolicy::getActivePolicy("{$year}-01-01")
+            ?? HealthPolicy::where('is_active', true)->latest('effective_from')->first();
         $limit = $policy ? (float)$policy->annual_limit : 10000000.00;
 
-        $users = User::where('is_active', true)->get();
-        $healthService = app(HealthService::class);
+        $rows = Claim::query()
+            ->join('users', 'claims.requester_id', '=', 'users.id')
+            ->where('users.is_active', true)
+            ->whereNull('users.deleted_at')
+            ->where('claims.claim_type', ClaimType::HEALTH->value)
+            ->whereYear('claims.claim_date', $year)
+            ->whereNotIn('claims.current_state', [ClaimState::REJECTED->value, ClaimState::CANCELLED->value])
+            ->groupBy('users.id', 'users.name', 'users.email')
+            ->selectRaw(
+                'users.id as user_id, users.name, users.email, ' .
+                'SUM(CASE WHEN claims.current_state = ? THEN claims.total_amount ELSE 0 END) as paid, ' .
+                'SUM(CASE WHEN claims.current_state IN (?, ?) THEN claims.total_amount ELSE 0 END) as approved, ' .
+                'SUM(CASE WHEN claims.current_state NOT IN (?, ?, ?) THEN claims.total_amount ELSE 0 END) as pending',
+                [
+                    ClaimState::PAID->value,
+                    ClaimState::APPROVED->value,
+                    ClaimState::PAYMENT_PROCESS->value,
+                    ClaimState::PAID->value,
+                    ClaimState::APPROVED->value,
+                    ClaimState::PAYMENT_PROCESS->value,
+                ]
+            )
+            ->get();
 
         $results = [];
-        foreach ($users as $user) {
-            $summary = $healthService->getUtilizationSummary($user->id, $year);
-            if ($summary['paid'] > 0 || $summary['pending'] > 0 || $summary['approved'] > 0) {
+        foreach ($rows as $row) {
+            $paid = (float) $row->paid;
+            $approved = (float) $row->approved;
+            $pending = (float) $row->pending;
+            if ($paid > 0 || $pending > 0 || $approved > 0) {
+                $used = $paid + $approved;
+                $remaining = max(0.0, $limit - $used);
+                $utilizationPercent = $limit > 0 ? round(($used / $limit) * 100, 2) : 0;
+
                 $results[] = [
-                    'user_id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
+                    'user_id' => (int) $row->user_id,
+                    'name' => $row->name,
+                    'email' => $row->email,
                     'annual_limit' => $limit,
-                    'paid' => $summary['paid'],
-                    'approved' => $summary['approved'],
-                    'pending' => $summary['pending'],
-                    'remaining' => $summary['remaining'],
-                    'utilization_percent' => $summary['utilization_percent'],
+                    'paid' => $paid,
+                    'approved' => $approved,
+                    'pending' => $pending,
+                    'remaining' => $remaining,
+                    'utilization_percent' => $utilizationPercent,
                 ];
             }
         }

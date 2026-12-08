@@ -13,10 +13,20 @@ use Tests\TestCase;
 
 class ClaimWorkflowTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+    }
+
     public function test_user_can_login_and_receive_token(): void
     {
+        $user = User::whereHas('roles', fn ($q) => $q->where('name', 'EDP_OPERASIONAL'))->firstOrFail();
+
         $response = $this->postJson('/api/login', [
-            'email' => 'operasional@klaimedp.com',
+            'email' => $user->email,
             'password' => 'password',
         ]);
 
@@ -27,7 +37,7 @@ class ClaimWorkflowTest extends TestCase
 
     public function test_claim_creation_and_receipt_total_recalculation(): void
     {
-        $user = User::where('email', 'operasional@klaimedp.com')->first();
+        $user = User::whereHas('roles', fn ($q) => $q->where('name', 'EDP_OPERASIONAL'))->firstOrFail();
         $token = $user->createToken('test')->plainTextToken;
 
         // 1. Create claim
@@ -75,7 +85,7 @@ class ClaimWorkflowTest extends TestCase
 
     public function test_management_approval_any_of_policy_satisfaction(): void
     {
-        $requester = User::where('email', 'operasional@klaimedp.com')->first();
+        $requester = User::whereHas('roles', fn ($q) => $q->where('name', 'EDP_OPERASIONAL'))->firstOrFail();
         $claim = Claim::create([
             'claim_number' => Claim::generateClaimNumber(),
             'requester_id' => $requester->id,
@@ -87,7 +97,7 @@ class ClaimWorkflowTest extends TestCase
             'submitted_at' => now()->subDay(),
         ]);
 
-        $bm = User::where('email', 'bm@klaimedp.com')->first();
+        $bm = User::whereIn('email', ['bm@indomaret.co.id', 'bm@klaimedp.com'])->first();
         $token = $bm->createToken('test')->plainTextToken;
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
@@ -103,7 +113,7 @@ class ClaimWorkflowTest extends TestCase
 
     public function test_bbm_claim_creation_with_odometer_and_distance_calculation(): void
     {
-        $user = User::where('email', 'operasional@klaimedp.com')->first();
+        $user = User::whereHas('roles', fn ($q) => $q->where('name', 'EDP_OPERASIONAL'))->firstOrFail();
         $token = $user->createToken('test_bbm')->plainTextToken;
 
         $vehicle = Vehicle::first();
@@ -148,9 +158,17 @@ class ClaimWorkflowTest extends TestCase
     {
         \Illuminate\Support\Facades\Storage::fake('local');
 
-        $user = User::where('email', 'operasional@klaimedp.com')->first();
+        $user = User::whereHas('roles', fn ($q) => $q->where('name', 'EDP_OPERASIONAL'))->firstOrFail();
         $token = $user->createToken('test_doc')->plainTextToken;
-        $claim = Claim::first();
+        $claim = Claim::where('requester_id', $user->id)->where('current_state', ClaimState::DRAFT)->first() ?? Claim::create([
+            'claim_number' => Claim::generateClaimNumber(),
+            'requester_id' => $user->id,
+            'claim_type' => ClaimType::BBM,
+            'claim_date' => '2026-10-06',
+            'description' => 'Test claim for doc',
+            'total_amount' => 100000.00,
+            'current_state' => ClaimState::DRAFT,
+        ]);
 
         $file = \Illuminate\Http\UploadedFile::fake()->image('nota_struk_spbu.jpg');
 
@@ -174,9 +192,17 @@ class ClaimWorkflowTest extends TestCase
             'gps_accuracy_meters' => 12.5,
         ]);
 
-        // Test view inline with token query parameter
-        $viewRes = $this->get("/api/documents/{$docId}/view?token={$token}");
+        // Token via query string must be rejected to avoid leaking tokens in logs/Referer
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+        $queryRes = $this->getJson("/api/documents/{$docId}/view?token={$token}");
+        $queryRes->assertStatus(401);
+
+        // Test view inline with Authorization Bearer header
+        $viewRes = $this->withHeader('Authorization', "Bearer {$token}")
+            ->get("/api/documents/{$docId}/view");
         $viewRes->assertStatus(200);
         $viewRes->assertHeader('Content-Disposition', 'inline; filename="nota_struk_spbu.jpg"');
+        $viewRes->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 }

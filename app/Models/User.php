@@ -56,11 +56,15 @@ class User extends Authenticatable
 
     public function permissions()
     {
-        $rolePerms = $this->roles()->with('permissions')->get()
-            ->pluck('permissions')
-            ->flatten();
+        $roles = $this->relationLoaded('roles')
+            ? $this->roles->loadMissing('permissions')
+            : $this->roles()->with('permissions')->get();
 
-        $directPerms = $this->directPermissions()->get();
+        $rolePerms = $roles->pluck('permissions')->flatten();
+
+        $directPerms = $this->relationLoaded('directPermissions')
+            ? $this->directPermissions
+            : $this->directPermissions()->get();
 
         return $rolePerms->merge($directPerms)->unique('id')->values();
     }

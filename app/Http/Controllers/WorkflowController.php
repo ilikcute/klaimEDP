@@ -13,185 +13,90 @@ class WorkflowController extends Controller
 
     public function submit(Request $request, Claim $claim): JsonResponse
     {
+        $request->validate(['notes' => 'nullable|string|max:1000']);
         $action = $claim->current_state->value === 'NEED_REVISION' ? 'RESUBMIT' : 'SUBMIT';
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $action,
-            $request->user(),
-            ['notes' => $request->notes]
-        );
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Klaim berhasil diajukan.',
-            'data' => $updated,
-        ]);
+        return $this->runTransition($request, $claim, $action, 'Klaim berhasil diajukan.');
     }
 
     public function review(Request $request, Claim $claim): JsonResponse
     {
-        $request->validate([
-            'decision' => 'required|in:START_REVIEW,FORWARD,REQUEST_REVISION,REJECT',
-            'notes' => 'nullable|string',
-            'reason' => 'nullable|string',
-        ]);
-
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $request->decision,
-            $request->user(),
-            $request->only(['notes', 'reason', 'reason_code'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Review EDP Adm berhasil diproses.',
-            'data' => $updated,
-        ]);
+        return $this->handleDecision($request, $claim, 'START_REVIEW,FORWARD,REQUEST_REVISION,REJECT', 'Review EDP Adm berhasil diproses.');
     }
 
     public function supervisorVerification(Request $request, Claim $claim): JsonResponse
     {
-        $request->validate([
-            'decision' => 'required|in:VERIFY,REQUEST_REVISION,REJECT',
-            'notes' => 'nullable|string',
-            'reason' => 'nullable|string',
-        ]);
-
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $request->decision,
-            $request->user(),
-            $request->only(['notes', 'reason', 'reason_code'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Verifikasi Supervisor berhasil diproses.',
-            'data' => $updated,
-        ]);
+        return $this->handleDecision($request, $claim, 'VERIFY,REQUEST_REVISION,REJECT', 'Verifikasi Supervisor berhasil diproses.');
     }
 
     public function managerVerification(Request $request, Claim $claim): JsonResponse
     {
-        $request->validate([
-            'decision' => 'required|in:VERIFY,REQUEST_REVISION,REJECT',
-            'notes' => 'nullable|string',
-            'reason' => 'nullable|string',
-        ]);
-
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $request->decision,
-            $request->user(),
-            $request->only(['notes', 'reason', 'reason_code'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Verifikasi Manager berhasil diproses.',
-            'data' => $updated,
-        ]);
+        return $this->handleDecision($request, $claim, 'VERIFY,REQUEST_REVISION,REJECT', 'Verifikasi Manager berhasil diproses.');
     }
 
     public function financeVerification(Request $request, Claim $claim): JsonResponse
     {
-        $request->validate([
-            'decision' => 'required|in:VERIFY,REQUEST_REVISION,REJECT',
-            'notes' => 'nullable|string',
-            'reason' => 'nullable|string',
-        ]);
-
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $request->decision,
-            $request->user(),
-            $request->only(['notes', 'reason', 'reason_code'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Verifikasi Finance berhasil diproses.',
-            'data' => $updated,
-        ]);
+        return $this->handleDecision($request, $claim, 'VERIFY,REQUEST_REVISION,REJECT', 'Verifikasi Finance berhasil diproses.');
     }
 
     public function managementApproval(Request $request, Claim $claim): JsonResponse
     {
-        $request->validate([
-            'decision' => 'required|in:APPROVE,REQUEST_REVISION,REJECT',
-            'notes' => 'nullable|string',
-            'reason' => 'nullable|string',
-        ]);
-
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            $request->decision,
-            $request->user(),
-            $request->only(['notes', 'reason', 'reason_code'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Keputusan Management Approval berhasil diproses.',
-            'data' => $updated,
-        ]);
+        return $this->handleDecision($request, $claim, 'APPROVE,REQUEST_REVISION,REJECT', 'Keputusan Management Approval berhasil diproses.');
     }
 
     public function requestRevision(Request $request, Claim $claim): JsonResponse
     {
         $request->validate([
-            'reason' => 'required|string',
-            'notes' => 'nullable|string',
+            'reason' => 'required|string|max:500',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            'REQUEST_REVISION',
-            $request->user(),
-            $request->only(['reason', 'notes'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Permintaan revisi berhasil dikirim ke pembuat klaim.',
-            'data' => $updated,
-        ]);
+        return $this->runTransition($request, $claim, 'REQUEST_REVISION', 'Permintaan revisi berhasil dikirim ke pembuat klaim.');
     }
 
     public function reject(Request $request, Claim $claim): JsonResponse
     {
         $request->validate([
-            'reason' => 'required|string',
-            'notes' => 'nullable|string',
+            'reason' => 'required|string|max:500',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
-        $updated = $this->workflowEngine->transition(
-            $claim,
-            'REJECT',
-            $request->user(),
-            $request->only(['reason', 'notes'])
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Klaim telah ditolak.',
-            'data' => $updated,
-        ]);
+        return $this->runTransition($request, $claim, 'REJECT', 'Klaim telah ditolak.');
     }
 
     public function cancel(Request $request, Claim $claim): JsonResponse
     {
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        return $this->runTransition($request, $claim, 'CANCEL', 'Klaim telah dibatalkan.');
+    }
+
+    protected function handleDecision(Request $request, Claim $claim, string $allowed, string $message): JsonResponse
+    {
+        $request->validate([
+            'decision' => "required|in:{$allowed}",
+            'notes' => 'nullable|string|max:1000',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        return $this->runTransition($request, $claim, $request->decision, $message);
+    }
+
+    protected function runTransition(Request $request, Claim $claim, string $action, string $message): JsonResponse
+    {
         $updated = $this->workflowEngine->transition(
             $claim,
-            'CANCEL',
+            $action,
             $request->user(),
-            $request->only(['reason', 'notes'])
+            $request->only(['notes', 'reason', 'reason_code'])
         );
 
         return response()->json([
             'success' => true,
-            'message' => 'Klaim telah dibatalkan.',
+            'message' => $message,
             'data' => $updated,
         ]);
     }

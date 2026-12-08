@@ -18,10 +18,7 @@ use App\Http\Controllers\WorkflowController;
 use Illuminate\Support\Facades\Route;
 
 // Public Auth routes
-Route::post('/login', [AuthController::class, 'login']);
-
-// Document view (handles auth internally via Sanctum token or query token)
-Route::get('/documents/{document}/view', [DocumentController::class, 'view']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -35,32 +32,38 @@ Route::middleware('auth:sanctum')->group(function () {
     // Claims CRUD
     Route::apiResource('claims', ClaimController::class);
 
-    // Claim Receipts
-    Route::get('/claims/{claim}/receipts', [ReceiptController::class, 'index']);
-    Route::post('/claims/{claim}/receipts', [ReceiptController::class, 'store']);
-    Route::put('/claims/{claim}/receipts/{receipt}', [ReceiptController::class, 'update']);
-    Route::delete('/claims/{claim}/receipts/{receipt}', [ReceiptController::class, 'destroy']);
+    // Claim Receipts (scoped to claim)
+    Route::scopeBindings()->group(function () {
+        Route::get('/claims/{claim}/receipts', [ReceiptController::class, 'index']);
+        Route::post('/claims/{claim}/receipts', [ReceiptController::class, 'store']);
+        Route::put('/claims/{claim}/receipts/{receipt}', [ReceiptController::class, 'update']);
+        Route::delete('/claims/{claim}/receipts/{receipt}', [ReceiptController::class, 'destroy']);
+    });
 
     // Documents
     Route::get('/claims/{claim}/documents', [DocumentController::class, 'index']);
-    Route::post('/claims/{claim}/documents', [DocumentController::class, 'store']);
+    Route::post('/claims/{claim}/documents', [DocumentController::class, 'store'])->middleware('throttle:sensitive');
+    Route::get('/documents/{document}/view', [DocumentController::class, 'view']);
     Route::get('/documents/{document}/download', [DocumentController::class, 'download']);
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy']);
 
     // Workflow Transitions
-    Route::post('/claims/{claim}/submit', [WorkflowController::class, 'submit']);
-    Route::post('/claims/{claim}/review', [WorkflowController::class, 'review']);
-    Route::post('/claims/{claim}/supervisor-verification', [WorkflowController::class, 'supervisorVerification']);
-    Route::post('/claims/{claim}/manager-verification', [WorkflowController::class, 'managerVerification']);
-    Route::post('/claims/{claim}/finance-verification', [WorkflowController::class, 'financeVerification']);
-    Route::post('/claims/{claim}/management-approval', [WorkflowController::class, 'managementApproval']);
-    Route::post('/claims/{claim}/request-revision', [WorkflowController::class, 'requestRevision']);
-    Route::post('/claims/{claim}/reject', [WorkflowController::class, 'reject']);
-    Route::post('/claims/{claim}/cancel', [WorkflowController::class, 'cancel']);
+    Route::middleware('throttle:sensitive')->group(function () {
+        Route::post('/claims/{claim}/submit', [WorkflowController::class, 'submit']);
+        Route::post('/claims/{claim}/review', [WorkflowController::class, 'review']);
+        Route::post('/claims/{claim}/supervisor-verification', [WorkflowController::class, 'supervisorVerification']);
+        Route::post('/claims/{claim}/manager-verification', [WorkflowController::class, 'managerVerification']);
+        Route::post('/claims/{claim}/finance-verification', [WorkflowController::class, 'financeVerification']);
+        Route::post('/claims/{claim}/management-approval', [WorkflowController::class, 'managementApproval']);
+        Route::post('/claims/{claim}/request-revision', [WorkflowController::class, 'requestRevision']);
+        Route::post('/claims/{claim}/reject', [WorkflowController::class, 'reject']);
+        Route::post('/claims/{claim}/cancel', [WorkflowController::class, 'cancel']);
 
-    // Payment
+        // Payment
+        Route::post('/claims/{claim}/payment', [PaymentController::class, 'process']);
+    });
+
     Route::get('/claims/{claim}/payment', [PaymentController::class, 'show']);
-    Route::post('/claims/{claim}/payment', [PaymentController::class, 'process']);
 
     // Master Data (EDP Operasional & Kendaraan)
     Route::apiResource('master/edp-operasional', EdpOperasionalController::class);
@@ -78,7 +81,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Reports
     Route::get('/reports/claims', [ReportController::class, 'claims']);
-    Route::get('/reports/claims/export', [ReportController::class, 'export']);
+    Route::get('/reports/claims/export', [ReportController::class, 'export'])->middleware('throttle:sensitive');
     Route::get('/reports/by-type', [ReportController::class, 'byType']);
     Route::get('/reports/historical', [ReportController::class, 'historical']);
     Route::get('/reports/sla', [ReportController::class, 'sla']);

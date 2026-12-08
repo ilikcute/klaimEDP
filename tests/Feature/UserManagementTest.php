@@ -5,15 +5,19 @@ namespace Tests\Feature;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected User $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
 
         $adminRole = Role::firstOrCreate(['name' => 'ADMIN'], ['display_name' => 'Admin', 'is_active' => true]);
         $this->admin = User::firstOrCreate(

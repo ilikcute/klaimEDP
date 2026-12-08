@@ -3,31 +3,16 @@
 namespace Database\Seeders;
 
 use App\Enums\ApprovalRule;
-use App\Enums\ClaimState;
-use App\Enums\ClaimType;
-use App\Enums\DocumentStatus;
-use App\Enums\DocumentType;
-use App\Enums\PaymentStatus;
 use App\Enums\VehicleType;
 use App\Models\ApprovalPolicy;
 use App\Models\BbmStandard;
-use App\Models\Claim;
-use App\Models\ClaimBbmDetail;
-use App\Models\ClaimDocument;
-use App\Models\ClaimHealthDetail;
-use App\Models\ClaimReceipt;
-use App\Models\ClaimStatusHistory;
 use App\Models\HealthPolicy;
-use App\Models\Payment;
 use App\Models\Permission;
 use App\Models\Role;
-use App\Models\SlaInstance;
 use App\Models\SlaPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
-use App\Models\WorkflowAction;
 use App\Models\WorkflowDefinition;
-use App\Models\WorkflowInstance;
 use App\Models\WorkflowStage;
 use App\Models\WorkflowTransition;
 use Illuminate\Database\Seeder;
@@ -146,30 +131,56 @@ class DatabaseSeeder extends Seeder
             ])->pluck('id')
         );
 
+        // 2b. PAGE PERMISSIONS
+        $this->call(PagePermissionSeeder::class);
+
         // 3. USERS
         $usersData = [
-            ['name' => 'Super Administrator', 'email' => 'admin@klaimedp.com', 'nik' => 'ADM-001', 'wilayah' => 'Head Office (Pusat)', 'role' => 'ADMIN'],
-            ['name' => 'Budi Operasional', 'email' => 'operasional@klaimedp.com', 'nik' => 'EDP-1001', 'wilayah' => 'Jakarta Barat', 'role' => 'EDP_OPERASIONAL'],
-            ['name' => 'Siti Admin EDP', 'email' => 'adm@klaimedp.com', 'nik' => 'EDP-1002', 'wilayah' => 'Jakarta Barat', 'role' => 'EDP_ADM'],
-            ['name' => 'Ahmad Supervisor', 'email' => 'supervisor@klaimedp.com', 'nik' => 'SPV-2001', 'wilayah' => 'DKI Jakarta', 'role' => 'EDP_SUPERVISOR'],
-            ['name' => 'Rendra Manager EDP', 'email' => 'manager@klaimedp.com', 'nik' => 'MGR-3001', 'wilayah' => 'DKI Jakarta', 'role' => 'EDP_MANAGER'],
-            ['name' => 'Dewi Finance', 'email' => 'finance@klaimedp.com', 'nik' => 'FIN-4001', 'wilayah' => 'Head Office (Pusat)', 'role' => 'FINANCE'],
-            ['name' => 'Hendra DBM', 'email' => 'dbm@klaimedp.com', 'nik' => 'DBM-5001', 'wilayah' => 'Cabang Jakarta 1', 'role' => 'DBM'],
-            ['name' => 'Bambang BM', 'email' => 'bm@klaimedp.com', 'nik' => 'BM-6001', 'wilayah' => 'Cabang Jakarta 1', 'role' => 'BM'],
+            ['name' => 'Super Administrator', 'email' => 'admin@indomaret.co.id', 'nik' => 'ADM-001', 'wilayah' => 'Head Office (Pusat)', 'role' => 'ADMIN'],
+            ['name' => 'FANDI KURNIANTO', 'email' => 'fandi@indomaret.co.id', 'nik' => '2013208871', 'wilayah' => 'Bantul', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'AMRI BILLAL NUR FADLI', 'email' => 'amri@indomaret.co.id', 'nik' => '2015175852', 'wilayah' => 'Yogya Kota', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'MOKHAMAD KHOIRUL ANWAR', 'email' => 'erul@indomaret.co.id', 'nik' => '2013065837', 'wilayah' => 'Banjarnegara', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'INDRA IRAWAN MUTTANGALIMIN', 'email' => 'indra@indomaret.co.id', 'nik' => '2015253736', 'wilayah' => 'Wonosobo', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'ROIAN IQBAL', 'email' => 'roian@indomaret.co.id', 'nik' => '2012026049', 'wilayah' => 'Magelang', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'MAFTUH MUDHOFAR', 'email' => 'dhofar@indomaret.co.id', 'nik' => '2013020133', 'wilayah' => 'Purworejo', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'RIFKI HERMAWAN SANTOSO', 'email' => 'rifki@indomaret.co.id', 'nik' => '2013108661', 'wilayah' => 'Sokaraja', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'EKO  HENDRIYANTO', 'email' => 'eko@indomaret.co.id', 'nik' => '2013030469', 'wilayah' => 'Cilacap', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'ALIN NUR RIZKY', 'email' => 'alin@indomaret.co.id', 'nik' => '2013061254', 'wilayah' => 'Purwokerto', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'BAGAS RENO NUR RIFAI', 'email' => 'reno@indomaret.co.id', 'nik' => '2013205956', 'wilayah' => 'Kantor', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'TRI HARYADI', 'email' => 'tri@indomaret.co.id', 'nik' => '2012041605', 'wilayah' => 'Kantor', 'role' => 'EDP_OPERASIONAL'],
+            ['name' => 'Falakh Admin EDP', 'email' => 'adm@indomaret.co.id', 'nik' => 'EDP-1002', 'wilayah' => 'kantor', 'role' => 'EDP_ADM'],
+            ['name' => 'Arwan', 'email' => 'supervisor@indomaret.co.id', 'nik' => 'SPV-2001', 'wilayah' => 'kantor', 'role' => 'EDP_SUPERVISOR'],
+            ['name' => 'Likin', 'email' => 'manager@indomaret.co.id', 'nik' => 'MGR-3001', 'wilayah' => 'Kantor', 'role' => 'EDP_MANAGER'],
+            ['name' => 'Rieke', 'email' => 'finance@indomaret.co.id', 'nik' => 'FIN-4001', 'wilayah' => 'kantor', 'role' => 'FINANCE'],
+            ['name' => 'YKL', 'email' => 'dbm@indomaret.co.id', 'nik' => 'DBM-5001', 'wilayah' => 'kantor', 'role' => 'DBM'],
+            ['name' => 'TAF', 'email' => 'bm@indomaret.co.id', 'nik' => 'BM-6001', 'wilayah' => 'kantor', 'role' => 'BM'],
         ];
 
         $users = [];
         foreach ($usersData as $u) {
-            $user = User::updateOrCreate(
-                ['email' => $u['email']],
-                [
+            $user = User::withTrashed()->where('email', $u['email'])->orWhere('nik', $u['nik'])->first();
+            if ($user) {
+                if ($user->trashed()) {
+                    $user->restore();
+                }
+                $user->update([
                     'name' => $u['name'],
+                    'email' => $u['email'],
                     'nik' => $u['nik'],
                     'wilayah' => $u['wilayah'],
                     'password' => Hash::make('password'),
                     'is_active' => true,
-                ]
-            );
+                ]);
+            } else {
+                $user = User::create([
+                    'name' => $u['name'],
+                    'email' => $u['email'],
+                    'nik' => $u['nik'],
+                    'wilayah' => $u['wilayah'],
+                    'password' => Hash::make('password'),
+                    'is_active' => true,
+                ]);
+            }
             $user->roles()->sync([$roles[$u['role']]->id]);
             $users[$u['role']] = $user;
         }
@@ -185,7 +196,16 @@ class DatabaseSeeder extends Seeder
 
         $vehicles = [];
         foreach ($vehiclesData as $v) {
-            $vehicles[] = Vehicle::updateOrCreate(['code' => $v['code']], $v);
+            $vehicle = Vehicle::withTrashed()->where('code', $v['code'])->first();
+            if ($vehicle) {
+                if ($vehicle->trashed()) {
+                    $vehicle->restore();
+                }
+                $vehicle->update($v);
+            } else {
+                $vehicle = Vehicle::create($v);
+            }
+            $vehicles[] = $vehicle;
         }
 
         // 5. BBM STANDARDS
@@ -303,186 +323,6 @@ class DatabaseSeeder extends Seeder
                 ]
             );
         }
-
-        // 10. SAMPLE DEMO CLAIMS
-        $operasionalUser = $users['EDP_OPERASIONAL'];
-
-        // Sample 1: DRAFT BBM Claim
-        $claim1 = Claim::create([
-            'claim_number' => 'CLM-202610-0001',
-            'requester_id' => $operasionalUser->id,
-            'claim_type' => ClaimType::BBM,
-            'claim_date' => '2026-10-01',
-            'description' => 'Reimbursement bensin supervisi toko area Timur',
-            'total_amount' => 150000.00,
-            'current_state' => ClaimState::DRAFT,
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim1->id,
-            'receipt_number' => 'SPBU-001239',
-            'transaction_date' => '2026-10-01',
-            'merchant' => 'SPBU Pertamina 34-12301',
-            'amount' => 150000.00,
-            'description' => 'Pertamax 11.62 Liter',
-        ]);
-        ClaimBbmDetail::create([
-            'claim_id' => $claim1->id,
-            'vehicle_id' => $vehicles[0]->id,
-            'vehicle_type' => VehicleType::MOTOR,
-            'distance_km' => 450.00,
-            'fuel_liter' => 11.62,
-            'actual_km_per_liter' => 38.7263,
-            'standard_km_per_liter' => 40.00,
-            'variance_km_per_liter' => -1.2737,
-            'standard_snapshot_source' => 'Policy 2026',
-        ]);
-
-        // Sample 2: TOL Claim in Review
-        $claim2 = Claim::create([
-            'claim_number' => 'CLM-202610-0002',
-            'requester_id' => $operasionalUser->id,
-            'claim_type' => ClaimType::TOL,
-            'claim_date' => '2026-10-02',
-            'description' => 'Biaya e-Toll dan parkir maintenance server cabang',
-            'total_amount' => 85000.00,
-            'current_state' => ClaimState::EDP_REVIEW,
-            'submitted_at' => now()->subDay(),
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim2->id,
-            'receipt_number' => 'TOL-98712',
-            'transaction_date' => '2026-10-02',
-            'merchant' => 'Gerbang Tol Cikarang Utama',
-            'amount' => 65000.00,
-            'description' => 'Tol PP Cikarang',
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim2->id,
-            'receipt_number' => 'PRK-3341',
-            'transaction_date' => '2026-10-02',
-            'merchant' => 'Secure Parking Plaza',
-            'amount' => 20000.00,
-            'description' => 'Parkir 4 jam',
-        ]);
-        ClaimStatusHistory::create([
-            'claim_id' => $claim2->id,
-            'from_state' => 'DRAFT',
-            'to_state' => 'SUBMITTED',
-            'action' => 'SUBMIT',
-            'actor_id' => $operasionalUser->id,
-            'created_at' => now()->subDay(),
-        ]);
-        ClaimStatusHistory::create([
-            'claim_id' => $claim2->id,
-            'from_state' => 'SUBMITTED',
-            'to_state' => 'EDP_REVIEW',
-            'action' => 'START_REVIEW',
-            'actor_id' => $users['EDP_ADM']->id,
-            'created_at' => now()->subHours(12),
-        ]);
-
-        // Sample 3: HEALTH Claim in Supervisor Verification
-        $claim3 = Claim::create([
-            'claim_number' => 'CLM-202610-0003',
-            'requester_id' => $operasionalUser->id,
-            'claim_type' => ClaimType::HEALTH,
-            'claim_date' => '2026-10-03',
-            'description' => 'Rawat jalan dokter umum dan tebus obat resep flu/batuk',
-            'total_amount' => 450000.00,
-            'current_state' => ClaimState::SUPERVISOR_VERIFICATION,
-            'submitted_at' => now()->subDays(2),
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim3->id,
-            'receipt_number' => 'KDK-0098',
-            'transaction_date' => '2026-10-03',
-            'merchant' => 'Klinik Kimia Farma',
-            'amount' => 450000.00,
-            'description' => 'Konsultasi dokter + obat antibiotic & vitamin',
-        ]);
-        ClaimHealthDetail::create([
-            'claim_id' => $claim3->id,
-            'health_policy_id' => $healthPolicy->id,
-            'policy_limit_snapshot' => 10000000.00,
-            'claim_year' => 2026,
-        ]);
-
-        // Sample 4: BBM Claim in Management Approval (Ready for DBM or BM to test approval!)
-        $claim4 = Claim::create([
-            'claim_number' => 'CLM-202610-0004',
-            'requester_id' => $operasionalUser->id,
-            'claim_type' => ClaimType::BBM,
-            'claim_date' => '2026-10-03',
-            'description' => 'BBM Mobil operasional pengiriman hardware antar gudang',
-            'total_amount' => 500000.00,
-            'current_state' => ClaimState::MANAGEMENT_APPROVAL,
-            'submitted_at' => now()->subDays(3),
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim4->id,
-            'receipt_number' => 'SPBU-554432',
-            'transaction_date' => '2026-10-03',
-            'merchant' => 'SPBU Pertamina 31-10022',
-            'amount' => 500000.00,
-            'description' => 'Pertamax 38.75 Liter',
-        ]);
-        ClaimBbmDetail::create([
-            'claim_id' => $claim4->id,
-            'vehicle_id' => $vehicles[2]->id, // Avanza
-            'vehicle_type' => VehicleType::CAR,
-            'distance_km' => 520.00,
-            'fuel_liter' => 38.75,
-            'actual_km_per_liter' => 13.4194,
-            'standard_km_per_liter' => 13.00,
-            'variance_km_per_liter' => 0.4194,
-            'standard_snapshot_source' => 'Policy 2026',
-        ]);
-        WorkflowInstance::create([
-            'claim_id' => $claim4->id,
-            'workflow_definition_id' => $wfDef->id,
-            'workflow_version' => 1,
-            'started_at' => now()->subDays(3),
-        ]);
-
-        // Sample 5: PAID Claim with payment details
-        $claim5 = Claim::create([
-            'claim_number' => 'CLM-202609-0088',
-            'requester_id' => $operasionalUser->id,
-            'claim_type' => ClaimType::HEALTH,
-            'claim_date' => '2026-09-15',
-            'description' => 'Pemeriksaan laboratorium dan vitamin',
-            'total_amount' => 1250000.00,
-            'current_state' => ClaimState::PAID,
-            'submitted_at' => now()->subDays(20),
-            'approved_at' => now()->subDays(18),
-            'paid_at' => now()->subDays(17),
-        ]);
-        ClaimReceipt::create([
-            'claim_id' => $claim5->id,
-            'receipt_number' => 'LAB-8812',
-            'transaction_date' => '2026-09-15',
-            'merchant' => 'Laboratorium Pramita',
-            'amount' => 1250000.00,
-            'description' => 'Pemeriksaan darah lengkap dan obat',
-        ]);
-        ClaimHealthDetail::create([
-            'claim_id' => $claim5->id,
-            'health_policy_id' => $healthPolicy->id,
-            'policy_limit_snapshot' => 10000000.00,
-            'claim_year' => 2026,
-        ]);
-        Payment::create([
-            'claim_id' => $claim5->id,
-            'processed_by' => $users['FINANCE']->id,
-            'amount' => 1250000.00,
-            'payment_method' => 'BANK_TRANSFER',
-            'bank_name' => 'BCA',
-            'bank_account_number' => '5432109876',
-            'bank_account_name' => 'Budi Operasional',
-            'payment_date' => now()->subDays(17),
-            'transfer_reference' => 'TRX-BCA-20260918-001',
-            'status' => PaymentStatus::PAID,
-            'notes' => 'Pembayaran reimbursement via KlikBCA Bisnis',
-        ]);
     }
 }
+

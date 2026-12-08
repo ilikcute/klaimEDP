@@ -115,13 +115,33 @@ class ClaimController extends Controller
             ]);
 
             if ($claim->claim_type === ClaimType::BBM && !empty($validated['vehicle_id'])) {
+                $vehicleId = (int)$validated['vehicle_id'];
+                $lastOdometer = isset($validated['last_odometer_km']) ? (float)$validated['last_odometer_km'] : null;
+                $currentOdometer = isset($validated['current_odometer_km']) ? (float)$validated['current_odometer_km'] : null;
+
+                // Non-admins cannot override an existing vehicle's locked odometer baseline
+                if (!$user->hasRole('ADMIN')) {
+                    $serverLastOdometer = $this->bbmService->getLatestVehicleOdometer($vehicleId);
+                    if ($serverLastOdometer !== null) {
+                        $lastOdometer = $serverLastOdometer;
+                    }
+                }
+
+                if ($currentOdometer !== null && $lastOdometer !== null && $currentOdometer < $lastOdometer) {
+                    abort(422, 'KM spedometer saat ini tidak boleh lebih kecil dari KM terakhir.');
+                }
+
+                $distanceKm = ($currentOdometer !== null && $lastOdometer !== null)
+                    ? round($currentOdometer - $lastOdometer, 2)
+                    : (float)$validated['distance_km'];
+
                 $this->bbmService->calculateAndAttach(
                     $claim,
-                    (int)$validated['vehicle_id'],
-                    (float)$validated['distance_km'],
+                    $vehicleId,
+                    $distanceKm,
                     (float)$validated['fuel_liter'],
-                    isset($validated['last_odometer_km']) ? (float)$validated['last_odometer_km'] : null,
-                    isset($validated['current_odometer_km']) ? (float)$validated['current_odometer_km'] : null
+                    $lastOdometer,
+                    $currentOdometer
                 );
             } elseif ($claim->claim_type === ClaimType::HEALTH) {
                 $this->healthService->attachHealthDetail($claim);
@@ -143,11 +163,8 @@ class ClaimController extends Controller
     {
         $user = $request->user();
 
-        // Check view authorization
-        if (!$user->hasRole('ADMIN') && $user->hasRole('EDP_OPERASIONAL') && $claim->requester_id !== $user->id) {
-            if (!$user->hasRole(['EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM'])) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
-            }
+        if (!$claim->canBeViewedBy($user)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
         $claim->load([
@@ -184,7 +201,7 @@ class ClaimController extends Controller
             ], 422);
         }
 
-        if ($claim->requester_id !== $user->id && !$user->hasRole('ADMIN')) {
+        if ($claim->requester_id !== $user->id && !$user->hasRole(['ADMIN', 'EDP_ADM'])) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -215,7 +232,7 @@ class ClaimController extends Controller
             ], 422);
         }
 
-        if ($claim->requester_id !== $user->id && !$user->hasRole('ADMIN')) {
+        if ($claim->requester_id !== $user->id && !$user->hasRole(['ADMIN', 'EDP_ADM'])) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 

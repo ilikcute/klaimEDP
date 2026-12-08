@@ -5,16 +5,30 @@ namespace App\Http\Controllers;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
 {
+    public function __construct(protected AuditService $auditService) {}
+
+    protected function authorizeManage(Request $request, string $permission = 'user.manage'): void
+    {
+        $actor = $request->user();
+        if (!$actor || (!$actor->hasRole('ADMIN') && !$actor->hasPermission($permission))) {
+            abort(403, 'Unauthorized.');
+        }
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $query = User::with(['roles', 'directPermissions', 'assignedVehicles']);
+        $this->authorizeManage($request);
+
+        $query = User::with(['roles.permissions', 'directPermissions', 'assignedVehicles']);
 
         if ($request->filled('search')) {
             $s = $request->search;
@@ -71,17 +85,23 @@ class UserController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->authorizeManage($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'email' => 'required|email|max:255|unique:users,email',
             'nik' => 'nullable|string|max:50|unique:users,nik',
             'wilayah' => 'nullable|string|max:100',
-            'password' => 'required|string|min:6',
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
             'is_active' => 'boolean',
             'role' => 'required|string|exists:roles,name',
             'permissions' => 'nullable|array',
             'permissions.*' => 'string|exists:permissions,name',
         ]);
+
+        if ($validated['role'] === 'ADMIN' && !$request->user()->hasRole('ADMIN')) {
+            abort(403, 'Hanya Admin yang dapat membuat pengguna dengan role ADMIN.');
+        }
 
         $user = User::create([
             'name' => $validated['name'],
@@ -104,6 +124,12 @@ class UserController extends Controller
             $user->directPermissions()->sync($permIds);
         }
 
+        $this->auditService->log($request->user(), 'USER_CREATED', User::class, $user->id, null, [
+            'email' => $user->email,
+            'role' => $validated['role'],
+            'permissions' => $validated['permissions'] ?? [],
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => "Pengguna {$user->name} berhasil ditambahkan.",
@@ -111,8 +137,10 @@ class UserController extends Controller
         ], 201);
     }
 
-    public function show(User $user): JsonResponse
+    public function show(Request $request, User $user): JsonResponse
     {
+        $this->authorizeManage($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->formatUserResponse($user),
@@ -121,17 +149,34 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): JsonResponse
     {
+        $this->authorizeManage($request);
+
+        if ($user->hasRole('ADMIN') && !$request->user()->hasRole('ADMIN')) {
+            abort(403, 'Hanya Admin yang dapat mengubah akun Admin.');
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:150',
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'nik' => ['nullable', 'string', 'max:50', Rule::unique('users', 'nik')->ignore($user->id)],
             'wilayah' => 'nullable|string|max:100',
-            'password' => 'nullable|string|min:6',
+            'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
             'is_active' => 'boolean',
             'role' => 'sometimes|required|string|exists:roles,name',
             'permissions' => 'nullable|array',
             'permissions.*' => 'string|exists:permissions,name',
         ]);
+
+        if (($validated['role'] ?? null) === 'ADMIN' && !$request->user()->hasRole('ADMIN')) {
+            abort(403, 'Hanya Admin yang dapat memberikan role ADMIN.');
+        }
+
+        $before = [
+            'name' => $user->name,
+            'is_active' => $user->is_active,
+            'roles' => $user->roles->pluck('name')->all(),
+            'direct_permissions' => $user->directPermissions->pluck('name')->all(),
+        ];
 
         $updateData = [];
         if (isset($validated['name'])) $updateData['name'] = $validated['name'];
@@ -153,19 +198,30 @@ class UserController extends Controller
 
         // Update Direct Permissions (Assign User A can access which pages)
         if (array_key_exists('permissions', $validated)) {
+            $this->authorizeManage($request, 'user.assign_permissions');
             $permIds = Permission::whereIn('name', $validated['permissions'] ?? [])->pluck('id');
             $user->directPermissions()->sync($permIds);
         }
 
+        $freshUser = $user->fresh(['roles', 'directPermissions']);
+        $this->auditService->log($request->user(), 'USER_UPDATED', User::class, $user->id, $before, [
+            'name' => $freshUser->name,
+            'is_active' => $freshUser->is_active,
+            'roles' => $freshUser->roles->pluck('name')->all(),
+            'direct_permissions' => $freshUser->directPermissions->pluck('name')->all(),
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => "Data pengguna {$user->name} dan hak akses berhasil diperbarui.",
-            'data' => $this->formatUserResponse($user->fresh()),
+            'data' => $this->formatUserResponse($freshUser),
         ]);
     }
 
     public function destroy(Request $request, User $user): JsonResponse
     {
+        $this->authorizeManage($request);
+
         if ($user->id === $request->user()->id) {
             return response()->json([
                 'success' => false,
@@ -173,7 +229,12 @@ class UserController extends Controller
             ], 422);
         }
 
+        if ($user->hasRole('ADMIN') && !$request->user()->hasRole('ADMIN')) {
+            abort(403, 'Hanya Admin yang dapat menghapus akun Admin.');
+        }
+
         $user->delete();
+        $this->auditService->log($request->user(), 'USER_DELETED', User::class, $user->id, ['email' => $user->email], null);
 
         return response()->json([
             'success' => true,
@@ -181,8 +242,9 @@ class UserController extends Controller
         ]);
     }
 
-    public function permissionsList(): JsonResponse
+    public function permissionsList(Request $request): JsonResponse
     {
+        $this->authorizeManage($request);
         $permissions = Permission::all()->map(function ($p) {
             $category = 'Aksi Lainnya';
             if (str_starts_with($p->name, 'page.')) {
@@ -211,8 +273,10 @@ class UserController extends Controller
         ]);
     }
 
-    public function rolesList(): JsonResponse
+    public function rolesList(Request $request): JsonResponse
     {
+        $this->authorizeManage($request);
+
         $roles = Role::with('permissions')->get()->map(function ($r) {
             return [
                 'id' => $r->id,
@@ -231,13 +295,19 @@ class UserController extends Controller
 
     public function updateRolePermissions(Request $request, Role $role): JsonResponse
     {
+        $this->authorizeManage($request, 'user.assign_permissions');
+
         $validated = $request->validate([
             'permissions' => 'required|array',
             'permissions.*' => 'string|exists:permissions,name',
         ]);
 
+        $before = $role->permissions->pluck('name')->all();
         $permIds = Permission::whereIn('name', $validated['permissions'])->pluck('id');
         $role->permissions()->sync($permIds);
+        $after = $role->fresh()->permissions->pluck('name')->all();
+
+        $this->auditService->log($request->user(), 'ROLE_PERMISSIONS_UPDATED', Role::class, $role->id, ['permissions' => $before], ['permissions' => $after]);
 
         return response()->json([
             'success' => true,
@@ -245,7 +315,7 @@ class UserController extends Controller
             'data' => [
                 'id' => $role->id,
                 'name' => $role->name,
-                'permissions' => $role->fresh()->permissions->pluck('name'),
+                'permissions' => $after,
             ],
         ]);
     }

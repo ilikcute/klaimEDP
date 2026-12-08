@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ClaimState;
 use App\Models\BbmStandard;
 use App\Models\Claim;
 use App\Models\ClaimBbmDetail;
@@ -10,6 +11,17 @@ use InvalidArgumentException;
 
 class BbmService
 {
+    public function getLatestVehicleOdometer(int $vehicleId): ?float
+    {
+        $latest = ClaimBbmDetail::where('vehicle_id', $vehicleId)
+            ->whereNotNull('current_odometer_km')
+            ->whereHas('claim', fn ($q) => $q->whereNotIn('current_state', [ClaimState::REJECTED, ClaimState::CANCELLED]))
+            ->latest('id')
+            ->first();
+
+        return $latest ? (float) $latest->current_odometer_km : null;
+    }
+
     public function calculateAndAttach(
         Claim $claim,
         int $vehicleId,

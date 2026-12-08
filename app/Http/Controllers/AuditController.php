@@ -10,7 +10,8 @@ class AuditController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        if (!$request->user()->hasRole(['ADMIN', 'EDP_MANAGER', 'DBM', 'BM'])) {
+        $user = $request->user();
+        if (!$user->hasPermission('audit.view') && !$user->hasPermission('page.audit')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -23,7 +24,8 @@ class AuditController extends Controller
             $query->where('actor_id', $request->actor_id);
         }
 
-        $events = $query->paginate($request->per_page ?? 25);
+        $perPage = min(max((int) ($request->per_page ?? 25), 1), 100);
+        $events = $query->paginate($perPage);
 
         return response()->json([
             'success' => true,

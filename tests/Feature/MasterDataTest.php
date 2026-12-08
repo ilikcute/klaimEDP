@@ -10,12 +10,15 @@ use Tests\TestCase;
 
 class MasterDataTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected User $admin;
     protected User $edpUser;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
 
         $adminRole = Role::firstOrCreate(['name' => 'ADMIN'], ['display_name' => 'Admin', 'is_active' => true]);
         $edpRole = Role::firstOrCreate(['name' => 'EDP_OPERASIONAL'], ['display_name' => 'EDP Operasional', 'is_active' => true]);

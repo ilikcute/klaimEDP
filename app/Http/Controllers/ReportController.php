@@ -16,16 +16,28 @@ class ReportController extends Controller
         protected AuditService $auditService
     ) {}
 
+    protected function authorizeReport(Request $request, string $permission = 'report.view'): void
+    {
+        $user = $request->user();
+        if (!$user || (!$user->hasPermission($permission) && !$user->hasPermission('page.reports'))) {
+            abort(403, 'Unauthorized.');
+        }
+    }
+
     public function claims(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getClaimSummaryReport($request->all()),
         ]);
     }
 
-    public function byType(): JsonResponse
+    public function byType(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getClaimByTypeReport(),
@@ -34,23 +46,29 @@ class ReportController extends Controller
 
     public function historical(Request $request): JsonResponse
     {
-        $months = (int)($request->months ?? 6);
+        $this->authorizeReport($request);
+        $months = max(1, min((int) ($request->months ?? 6), 36));
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getHistoricalTrendReport($months),
         ]);
     }
 
-    public function sla(): JsonResponse
+    public function sla(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getSlaReport(),
         ]);
     }
 
-    public function bbm(): JsonResponse
+    public function bbm(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getBbmReport(),
@@ -59,31 +77,39 @@ class ReportController extends Controller
 
     public function health(Request $request): JsonResponse
     {
-        $year = $request->filled('year') ? (int)$request->year : null;
+        $this->authorizeReport($request);
+        $year = $request->filled('year') ? (int) $request->year : null;
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getHealthReport($year),
         ]);
     }
 
-    public function aging(): JsonResponse
+    public function aging(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getAgingReport(),
         ]);
     }
 
-    public function managementApproval(): JsonResponse
+    public function managementApproval(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getManagementApprovalReport(),
         ]);
     }
 
-    public function duplicates(): JsonResponse
+    public function duplicates(Request $request): JsonResponse
     {
+        $this->authorizeReport($request);
+
         return response()->json([
             'success' => true,
             'data' => $this->reportService->getDuplicateDetectionReport(),
@@ -93,19 +119,49 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $user = $request->user();
+        if (!$user || !$user->hasPermission('report.export')) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $filters = $request->only(['claim_type', 'status', 'date_from', 'date_to', 'requester_id']);
         $this->auditService->log($user, 'REPORT_EXPORTED', Claim::class, 0, null, [
             'format' => 'CSV',
-            'filters' => $request->all(),
+            'filters' => $filters,
         ]);
 
-        $claims = Claim::with(['requester', 'payment'])->latest('claim_date')->get();
+        $query = Claim::with(['requester', 'payment'])->latest('claim_date');
+        if (!empty($filters['claim_type'])) {
+            $query->where('claim_type', $filters['claim_type']);
+        }
+        if (!empty($filters['status'])) {
+            $query->where('current_state', $filters['status']);
+        }
+        if (!empty($filters['date_from'])) {
+            $query->whereDate('claim_date', '>=', $filters['date_from']);
+        }
+        if (!empty($filters['date_to'])) {
+            $query->whereDate('claim_date', '<=', $filters['date_to']);
+        }
+        if (!empty($filters['requester_id'])) {
+            $query->where('requester_id', $filters['requester_id']);
+        }
 
         $headers = [
-            'Content-Type' => 'text/csv',
+            'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="rekap_klaim_' . date('Ymd_His') . '.csv"',
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
-        return response()->stream(function () use ($claims) {
+        $sanitizeCsv = static function ($value): string {
+            $str = (string) ($value ?? '');
+            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'" . $str;
+            }
+
+            return $str;
+        };
+
+        return response()->stream(function () use ($query, $sanitizeCsv) {
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
                 'Nomor Klaim',
@@ -120,10 +176,10 @@ class ReportController extends Controller
                 'Keterangan',
             ]);
 
-            foreach ($claims as $claim) {
+            foreach ($query->cursor() as $claim) {
                 fputcsv($handle, [
-                    $claim->claim_number,
-                    $claim->requester?->name,
+                    $sanitizeCsv($claim->claim_number),
+                    $sanitizeCsv($claim->requester?->name),
                     $claim->claim_type->value,
                     $claim->claim_date?->format('Y-m-d'),
                     $claim->total_amount,
@@ -131,7 +187,7 @@ class ReportController extends Controller
                     $claim->submitted_at?->format('Y-m-d H:i:s'),
                     $claim->approved_at?->format('Y-m-d H:i:s'),
                     $claim->paid_at?->format('Y-m-d H:i:s'),
-                    $claim->description,
+                    $sanitizeCsv($claim->description),
                 ]);
             }
 

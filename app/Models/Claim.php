@@ -44,6 +44,7 @@ class Claim extends Model
         $latest = static::withTrashed()
             ->where('claim_number', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
+            ->lockForUpdate()
             ->first();
 
         $sequence = 1;
@@ -113,14 +114,26 @@ class Claim extends Model
 
     public function scopeForUser(Builder $query, User $user): Builder
     {
-        if ($user->hasRole('ADMIN')) {
+        if ($user->hasRole(['ADMIN', 'EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM']) || $user->hasPermission('claim.view')) {
             return $query;
         }
 
-        if ($user->hasRole('EDP_OPERASIONAL') && !$user->hasRole(['EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM'])) {
-            return $query->where('requester_id', $user->id);
+        return $query->where('requester_id', $user->id);
+    }
+
+    public function canBeViewedBy(User $user): bool
+    {
+        return $this->requester_id === $user->id
+            || $user->hasRole(['ADMIN', 'EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM'])
+            || $user->hasPermission('claim.view');
+    }
+
+    public function canBeEditedBy(User $user): bool
+    {
+        if (!$this->current_state->isEditable()) {
+            return false;
         }
 
-        return $query;
+        return $this->requester_id === $user->id || $user->hasRole(['ADMIN', 'EDP_ADM']);
     }
 }

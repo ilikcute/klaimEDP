@@ -12,7 +12,7 @@ use App\Models\WorkflowDefinition;
 use App\Models\WorkflowInstance;
 use App\Models\WorkflowStage;
 use App\Models\WorkflowTransition;
-use Exception;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -22,7 +22,8 @@ class WorkflowEngine
     public function __construct(
         protected AuditService $auditService,
         protected SlaService $slaService,
-        protected NotificationService $notificationService
+        protected NotificationService $notificationService,
+        protected HealthService $healthService
     ) {}
 
     public function getAllowedActions(Claim $claim, User $user): array
@@ -30,82 +31,90 @@ class WorkflowEngine
         $state = $claim->current_state;
         $actions = [];
 
-        // Admin can perform whatever matches the stage
         $isAdmin = $user->hasRole('ADMIN');
         $isRequester = $claim->requester_id === $user->id;
+        // Separation of duties: non-admin requesters cannot review, verify, approve, or pay their own claim
+        $canProcessNonDraft = !$isRequester || $isAdmin;
 
         switch ($state) {
             case ClaimState::DRAFT:
-                if ($isRequester || $isAdmin) {
+                if (($isRequester || $isAdmin) && ($user->hasPermission('claim.submit.own') || $user->hasPermission('claim.submit'))) {
                     $actions[] = 'SUBMIT';
                     $actions[] = 'CANCEL';
                 }
                 break;
 
             case ClaimState::NEED_REVISION:
-                if ($isRequester || $isAdmin) {
+                if (($isRequester || $isAdmin) && ($user->hasPermission('claim.submit.own') || $user->hasPermission('claim.submit'))) {
                     $actions[] = 'RESUBMIT';
                     $actions[] = 'CANCEL';
                 }
                 break;
 
             case ClaimState::SUBMITTED:
-                if ($user->hasRole(['EDP_ADM', 'ADMIN'])) {
-                    $actions[] = 'START_REVIEW';
-                    $actions[] = 'FORWARD';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                if ($canProcessNonDraft && $user->hasRole(['EDP_ADM', 'ADMIN'])) {
+                    if ($user->hasPermission('claim.review')) {
+                        $actions[] = 'START_REVIEW';
+                        $actions[] = 'FORWARD';
+                    }
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::EDP_REVIEW:
-                if ($user->hasRole(['EDP_ADM', 'ADMIN'])) {
-                    $actions[] = 'FORWARD';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                if ($canProcessNonDraft && $user->hasRole(['EDP_ADM', 'ADMIN'])) {
+                    if ($user->hasPermission('claim.review')) $actions[] = 'FORWARD';
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::SUPERVISOR_VERIFICATION:
-                if ($user->hasRole(['EDP_SUPERVISOR', 'ADMIN'])) {
-                    $actions[] = 'VERIFY';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                if ($canProcessNonDraft && $user->hasRole(['EDP_SUPERVISOR', 'ADMIN'])) {
+                    if ($user->hasPermission('claim.verify')) $actions[] = 'VERIFY';
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::MANAGER_VERIFICATION:
-                if ($user->hasRole(['EDP_MANAGER', 'ADMIN'])) {
-                    $actions[] = 'VERIFY';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                if ($canProcessNonDraft && $user->hasRole(['EDP_MANAGER', 'ADMIN'])) {
+                    if ($user->hasPermission('claim.verify')) $actions[] = 'VERIFY';
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::FINANCE_VERIFICATION:
-                if ($user->hasRole(['FINANCE', 'ADMIN'])) {
-                    $actions[] = 'VERIFY';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                if ($canProcessNonDraft && $user->hasRole(['FINANCE', 'ADMIN'])) {
+                    if ($user->hasPermission('claim.finance_verify') || $user->hasPermission('claim.verify')) $actions[] = 'VERIFY';
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::MANAGEMENT_APPROVAL:
-                if ($user->hasRole(['DBM', 'BM', 'ADMIN'])) {
-                    $actions[] = 'APPROVE';
-                    $actions[] = 'REQUEST_REVISION';
-                    $actions[] = 'REJECT';
+                $policy = $this->resolveManagementApprovalPolicy($claim, $user);
+                $eligibleRoles = $policy && $policy->roles->isNotEmpty()
+                    ? $policy->roles->pluck('name')->all()
+                    : ['DBM', 'BM'];
+
+                if ($canProcessNonDraft && ($isAdmin || $user->hasRole($eligibleRoles))) {
+                    if ($user->hasPermission('claim.approve')) $actions[] = 'APPROVE';
+                    if ($user->hasPermission('claim.request_revision')) $actions[] = 'REQUEST_REVISION';
+                    if ($user->hasPermission('claim.reject')) $actions[] = 'REJECT';
                 }
                 break;
 
             case ClaimState::APPROVED:
-                if ($user->hasRole(['FINANCE', 'ADMIN'])) {
+                if ($canProcessNonDraft && $user->hasRole(['FINANCE', 'ADMIN']) && $user->hasPermission('claim.pay')) {
                     $actions[] = 'PROCESS_PAYMENT';
                 }
                 break;
 
             case ClaimState::PAYMENT_PROCESS:
-                if ($user->hasRole(['FINANCE', 'ADMIN'])) {
+                if ($canProcessNonDraft && $user->hasRole(['FINANCE', 'ADMIN']) && $user->hasPermission('claim.pay')) {
                     $actions[] = 'COMPLETE_PAYMENT';
                 }
                 break;
@@ -134,12 +143,15 @@ class WorkflowEngine
                 throw new ConflictHttpException("Tindakan '{$action}' tidak diperbolehkan pada status klaim saat ini ({$lockedClaim->current_state->value}) atau Anda tidak memiliki hak akses.");
             }
 
-            // Ensure receipts exist if submitting/resubmitting
+            // Ensure receipts exist if submitting/resubmitting, and enforce health annual limit
             if (in_array($action, ['SUBMIT', 'RESUBMIT'])) {
                 if ($lockedClaim->receipts()->count() === 0) {
                     throw new HttpException(422, 'Klaim harus memiliki minimal satu nota sebelum diajukan.');
                 }
                 $lockedClaim->recalculateTotal();
+                $this->healthService->assertWithinAnnualLimit($lockedClaim);
+            } elseif ($action === 'APPROVE') {
+                $this->healthService->assertWithinAnnualLimit($lockedClaim);
             }
 
             $fromState = $lockedClaim->current_state;
@@ -206,14 +218,14 @@ class WorkflowEngine
             $lockedClaim->current_state = $toState;
 
             if ($action === 'SUBMIT' || $action === 'RESUBMIT') {
-                $lockedClaim->submitted_at = now();
+                $lockedClaim->submitted_at = Carbon::now();
             }
             if ($toState === ClaimState::APPROVED) {
-                $lockedClaim->approved_at = now();
+                $lockedClaim->approved_at = Carbon::now();
             }
             if ($toState === ClaimState::PAID) {
-                $lockedClaim->paid_at = now();
-                $workflowInstance->completed_at = now();
+                $lockedClaim->paid_at = Carbon::now();
+                $workflowInstance->completed_at = Carbon::now();
                 $workflowInstance->save();
             }
             $lockedClaim->save();

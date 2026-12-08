@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\DocumentType;
 use App\Models\Claim;
 use App\Models\ClaimDocument;
+use App\Models\ClaimReceipt;
 use App\Services\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentController extends Controller
 {
+    private const ALLOWED_MIME_TYPES = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+    ];
+
     public function __construct(protected AuditService $auditService) {}
 
-    public function index(Claim $claim): JsonResponse
+    public function index(Request $request, Claim $claim): JsonResponse
     {
+        if (!$claim->canBeViewedBy($request->user())) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+        }
+
         return response()->json([
             'success' => true,
             'data' => $claim->documents()->with(['receipt', 'uploader'])->get(),
@@ -28,7 +40,11 @@ class DocumentController extends Controller
     {
         $user = $request->user();
 
-        if (!$claim->current_state->isEditable() && !$user->hasRole(['ADMIN', 'FINANCE', 'EDP_ADM'])) {
+        if ($claim->current_state->isEditable()) {
+            if (!$claim->canBeEditedBy($user)) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
+            }
+        } elseif (!$user->hasRole(['ADMIN', 'FINANCE', 'EDP_ADM'])) {
             return response()->json([
                 'success' => false,
                 'message' => 'Dokumen tidak dapat diunggah pada status klaim saat ini.',
@@ -38,7 +54,7 @@ class DocumentController extends Controller
         $validated = $request->validate([
             'file' => 'required|file|mimes:jpeg,png,jpg,pdf,webp|max:10240', // max 10MB
             'document_type' => 'required|string',
-            'claim_receipt_id' => 'nullable|exists:claim_receipts,id',
+            'claim_receipt_id' => 'nullable|integer',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'gps_accuracy_meters' => 'nullable|numeric',
@@ -46,21 +62,40 @@ class DocumentController extends Controller
             'location_address' => 'nullable|string|max:255',
         ]);
 
+        if (!empty($validated['claim_receipt_id'])) {
+            $belongsToClaim = ClaimReceipt::where('id', $validated['claim_receipt_id'])
+                ->where('claim_id', $claim->id)
+                ->exists();
+            if (!$belongsToClaim) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Nota yang dipilih tidak berasal dari klaim ini.',
+                ], 422);
+            }
+        }
+
         $file = $request->file('file');
         $sha256 = hash_file('sha256', $file->getRealPath());
+        $detectedMime = $file->getMimeType() ?? 'application/octet-stream';
+        if (!in_array($detectedMime, self::ALLOWED_MIME_TYPES, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tipe file tidak diizinkan.',
+            ], 422);
+        }
 
         $path = $file->store("claims/{$claim->id}", 'local');
-
         $docType = DocumentType::tryFrom($validated['document_type']) ?? DocumentType::SUPPORTING_DOC;
+        $safeFilename = str_replace(['"', "\r", "\n", '/', '\\'], '_', basename($file->getClientOriginalName()));
 
         $doc = $claim->documents()->create([
             'claim_receipt_id' => $validated['claim_receipt_id'] ?? null,
             'document_type' => $docType,
             'status' => DocumentStatus::RECEIVED,
-            'original_filename' => $file->getClientOriginalName(),
+            'original_filename' => $safeFilename,
             'storage_disk' => 'local',
             'storage_path' => $path,
-            'mime_type' => $file->getClientMimeType(),
+            'mime_type' => $detectedMime,
             'file_size' => $file->getSize(),
             'checksum_sha256' => $sha256,
             'latitude' => $validated['latitude'] ?? null,
@@ -86,65 +121,44 @@ class DocumentController extends Controller
 
     public function download(Request $request, ClaimDocument $document): StreamedResponse|JsonResponse
     {
-        $user = $request->user();
-        $claim = $document->claim;
-
-        if (!$user->hasRole('ADMIN') && $user->hasRole('EDP_OPERASIONAL') && $claim->requester_id !== $user->id) {
-            if (!$user->hasRole(['EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM'])) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
-            }
-        }
-
-        if (!Storage::disk($document->storage_disk)->exists($document->storage_path)) {
-            return response()->json(['success' => false, 'message' => 'File tidak ditemukan di storage.'], 404);
-        }
-
-        return Storage::disk($document->storage_disk)->download(
-            $document->storage_path,
-            $document->original_filename,
-            ['Content-Type' => $document->mime_type]
-        );
+        return $this->serveDocument($request, $document, 'attachment');
     }
 
-    public function view(Request $request, ClaimDocument $document)
+    public function view(Request $request, ClaimDocument $document): StreamedResponse|JsonResponse
+    {
+        return $this->serveDocument($request, $document, 'inline');
+    }
+
+    protected function serveDocument(Request $request, ClaimDocument $document, string $disposition): StreamedResponse|JsonResponse
     {
         $user = $request->user();
-        if (!$user && $request->filled('token')) {
-            $tokenObj = \Laravel\Sanctum\PersonalAccessToken::findToken($request->token);
-            if ($tokenObj) {
-                $user = $tokenObj->tokenable;
-            }
-        }
-        if (!$user && $request->bearerToken()) {
-            $tokenObj = \Laravel\Sanctum\PersonalAccessToken::findToken($request->bearerToken());
-            if ($tokenObj) {
-                $user = $tokenObj->tokenable;
-            }
-        }
-
-        if (!$user) {
-            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
-        }
-
         $claim = $document->claim;
-        if (!$user->hasRole('ADMIN') && $user->hasRole('EDP_OPERASIONAL') && $claim->requester_id !== $user->id) {
-            if (!$user->hasRole(['EDP_ADM', 'EDP_SUPERVISOR', 'EDP_MANAGER', 'FINANCE', 'DBM', 'BM'])) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
-            }
+
+        if (!$claim || !$claim->canBeViewedBy($user)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
         if (!Storage::disk($document->storage_disk)->exists($document->storage_path)) {
             return response()->json(['success' => false, 'message' => 'File tidak ditemukan di storage.'], 404);
         }
 
-        return Storage::disk($document->storage_disk)->response(
-            $document->storage_path,
-            $document->original_filename,
-            [
-                'Content-Type' => $document->mime_type,
-                'Content-Disposition' => 'inline; filename="' . $document->original_filename . '"'
-            ]
-        );
+        $safeFilename = str_replace(['"', "\r", "\n", '/', '\\'], '_', basename($document->original_filename));
+        $safeMime = in_array($document->mime_type, self::ALLOWED_MIME_TYPES, true)
+            ? $document->mime_type
+            : 'application/octet-stream';
+
+        $headers = [
+            'Content-Type' => $safeMime,
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        if ($disposition === 'attachment') {
+            return Storage::disk($document->storage_disk)->download($document->storage_path, $safeFilename, $headers);
+        }
+
+        $headers['Content-Disposition'] = 'inline; filename="' . $safeFilename . '"';
+
+        return Storage::disk($document->storage_disk)->response($document->storage_path, $safeFilename, $headers);
     }
 
     public function destroy(Request $request, ClaimDocument $document): JsonResponse
@@ -159,7 +173,7 @@ class DocumentController extends Controller
             ], 422);
         }
 
-        if ($document->uploaded_by !== $user->id && !$user->hasRole('ADMIN')) {
+        if ($document->uploaded_by !== $user->id && $claim->requester_id !== $user->id && !$user->hasRole('ADMIN')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
