@@ -9,6 +9,7 @@ use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\ClaimReceipt;
 use App\Models\Payment;
+use App\Models\Vehicle;
 use App\Models\WorkflowDefinition;
 use App\Models\WorkflowInstance;
 use App\Services\AuditService;
@@ -100,6 +101,14 @@ class ClaimController extends Controller
         ]);
 
         $user = $request->user();
+
+        if ($validated['claim_type'] === ClaimType::BBM->value
+            && !Vehicle::usableBy($user)->whereKey($validated['vehicle_id'])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kendaraan yang dipilih bukan kendaraan dinas Anda atau sudah tidak aktif.',
+            ], 403);
+        }
 
         $claim = DB::transaction(function () use ($validated, $user) {
             $claim = Claim::create([

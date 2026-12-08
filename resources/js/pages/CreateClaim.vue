@@ -242,6 +242,15 @@
                         <button type="button" @click="loadInitialData" class="font-bold underline shrink-0">Muat Ulang</button>
                     </div>
 
+                    <!-- Empty state: user has no assigned vehicle -->
+                    <div
+                        v-if="vehiclesLoaded && vehicles.length === 0"
+                        role="alert"
+                        class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs"
+                    >
+                        Anda belum memiliki kendaraan dinas yang ditugaskan. Hubungi Admin atau EDP Administrasi untuk penugasan kendaraan sebelum membuat klaim BBM.
+                    </div>
+
                     <!-- Pilihan Kendaraan Dinas -->
                     <div>
                         <label for="claim-vehicle" class="text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
@@ -266,14 +275,7 @@
                                 :key="v.id"
                                 :value="v.id"
                             >
-                                {{ v.name }} ({{ v.plate_number }})
-                                {{
-                                    v.assigned_user_id === authStore.user?.id
-                                        ? "★ [Kendaraan Anda]"
-                                        : v.assigned_user
-                                          ? `— [PJ: ${v.assigned_user.name}]`
-                                          : "— [Pool Umum]"
-                                }}
+                                {{ v.name }} ({{ v.plate_number }}){{ vehicleOwnerLabel(v) }}
                             </option>
                         </select>
                     </div>
@@ -853,6 +855,7 @@ const submitting = ref(false);
 const vehicles = ref([]);
 const bbmStandards = ref([]);
 const vehiclesLoadError = ref("");
+const vehiclesLoaded = ref(false);
 const formErrors = ref([]);
 const fieldErrors = reactive({});
 const isOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -1269,7 +1272,7 @@ function validateForm() {
 
     if (form.claim_type === "BBM") {
         if (!form.vehicle_id) {
-            flag("vehicle_id", "Pilih kendaraan dinas operasional.", "claim-vehicle");
+            flag("vehicle_id", vehicles.value.length === 0 ? "Belum ada kendaraan dinas yang ditugaskan kepada Anda." : "Pilih kendaraan dinas operasional.", "claim-vehicle");
         }
         if (
             form.current_odometer_km !== null &&
@@ -1415,6 +1418,25 @@ const myAssignedVehicle = computed(() => {
     );
 });
 
+// Only ADMIN receives vehicles of other owners, so only ADMIN needs the owner label
+function vehicleOwnerLabel(v) {
+    if (!canEditLastOdometer.value) return "";
+    if (v.assigned_user_id === authStore.user?.id) return " — ★ [Kendaraan Anda]";
+    return v.assigned_user ? ` — [PJ: ${v.assigned_user.name}]` : " — [Pool Umum]";
+}
+
+// Keep the selected vehicle inside the list the API returned (stale offline drafts may point to someone else's vehicle)
+function ensureOwnedVehicleSelected() {
+    if (!vehiclesLoaded.value || vehicles.value.some((v) => v.id === form.vehicle_id)) return;
+    const preferred = vehicles.value.find((v) => v.assigned_user_id === authStore.user?.id) || vehicles.value[0];
+    form.vehicle_id = preferred ? preferred.id : "";
+    if (preferred) {
+        onVehicleChange();
+    } else {
+        form.last_odometer_km = null;
+    }
+}
+
 async function loadInitialData() {
     vehiclesLoadError.value = "";
     const [vehRes, stdRes] = await Promise.allSettled([
@@ -1424,11 +1446,8 @@ async function loadInitialData() {
 
     if (vehRes.status === "fulfilled") {
         vehicles.value = vehRes.value.data.data || [];
-        if (vehicles.value.length > 0 && !form.vehicle_id) {
-            const assigned = vehicles.value.find((v) => v.assigned_user_id === authStore.user?.id);
-            form.vehicle_id = assigned ? assigned.id : vehicles.value[0].id;
-            onVehicleChange();
-        }
+        vehiclesLoaded.value = true;
+        ensureOwnedVehicleSelected();
     } else {
         vehiclesLoadError.value = "Daftar kendaraan gagal dimuat. Periksa koneksi lalu coba lagi.";
     }
@@ -1512,7 +1531,11 @@ function restoreOfflineDraft() {
         });
     }
     pendingOfflineDraft.value = null;
-    offlineSavedNotice.value = "Draf offline berhasil dipulihkan.";
+    const restoredVehicleId = form.vehicle_id;
+    ensureOwnedVehicleSelected();
+    offlineSavedNotice.value = restoredVehicleId && restoredVehicleId !== form.vehicle_id
+        ? "Draf offline dipulihkan, tetapi kendaraan pada draf bukan kendaraan Anda sehingga diganti otomatis. Periksa kembali pilihan kendaraan."
+        : "Draf offline berhasil dipulihkan.";
 }
 
 async function discardOfflineDraft() {
@@ -1522,7 +1545,7 @@ async function discardOfflineDraft() {
 
 function handleConnectivityChange() {
     isOnline.value = navigator.onLine;
-    if (isOnline.value && vehicles.value.length === 0) {
+    if (isOnline.value && !vehiclesLoaded.value) {
         loadInitialData();
     }
 }

@@ -54,19 +54,22 @@ class BbmController extends Controller
         ], 201);
     }
 
-    public function getVehicles(): JsonResponse
+    public function getVehicles(Request $request): JsonResponse
     {
-        $latestOdometers = ClaimBbmDetail::select('id', 'vehicle_id', 'current_odometer_km')
+        $vehicles = Vehicle::with('assignedUser:id,name')->usableBy($request->user())->get();
+
+        // Latest odometer row per vehicle (same rule as BbmService::getLatestVehicleOdometer), only for the vehicles shown
+        $latestIds = ClaimBbmDetail::whereIn('vehicle_id', $vehicles->pluck('id'))
             ->whereNotNull('current_odometer_km')
             ->whereHas('claim', fn ($q) => $q->whereNotIn('current_state', [ClaimState::REJECTED, ClaimState::CANCELLED]))
-            ->orderByDesc('id')
+            ->groupBy('vehicle_id')
+            ->selectRaw('MAX(id)');
+        $latestOdometers = ClaimBbmDetail::select('id', 'vehicle_id', 'current_odometer_km')
+            ->whereIn('id', $latestIds)
             ->get()
-            ->unique('vehicle_id')
             ->keyBy('vehicle_id');
 
-        $vehicles = Vehicle::with('assignedUser:id,name,email')
-            ->where('is_active', true)
-            ->get()
+        $vehicles = $vehicles
             ->map(function ($vehicle) use ($latestOdometers) {
                 $lastBbm = $latestOdometers->get($vehicle->id);
                 $vehicle->last_odometer_km = $lastBbm ? (float) $lastBbm->current_odometer_km : null;
@@ -123,6 +126,16 @@ class BbmController extends Controller
         ]);
 
         $vehicleId = (int) $validated['vehicle_id'];
+
+        // Vehicle must belong to the claim owner (ADMIN may pick any active vehicle)
+        $vehicleOwner = $user->hasRole('ADMIN') ? $user : ($claim->requester ?? $user);
+        if (!Vehicle::usableBy($vehicleOwner)->whereKey($vehicleId)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kendaraan yang dipilih bukan kendaraan dinas pemilik klaim atau sudah tidak aktif.',
+            ], 403);
+        }
+
         $lastOdometer = isset($validated['last_odometer_km']) ? (float) $validated['last_odometer_km'] : null;
         $currentOdometer = isset($validated['current_odometer_km']) ? (float) $validated['current_odometer_km'] : null;
 

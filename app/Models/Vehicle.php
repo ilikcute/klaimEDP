@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VehicleType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -28,5 +29,13 @@ class Vehicle extends Model
     public function assignedUser()
     {
         return $this->belongsTo(User::class, 'assigned_user_id');
+    }
+
+    /** Active vehicles a user may claim BBM for: own vehicles only, ADMIN sees all. Pool vehicles stay hidden. */
+    public function scopeUsableBy(Builder $query, User $user): Builder
+    {
+        $query->where('is_active', true);
+
+        return $user->hasRole('ADMIN') ? $query : $query->where('assigned_user_id', $user->id);
     }
 }

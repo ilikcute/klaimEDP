@@ -17,6 +17,7 @@ use App\Models\WorkflowDefinition;
 use App\Models\WorkflowStage;
 use App\Models\WorkflowTransition;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -158,6 +159,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         $users = [];
+        $usersByEmail = [];
         foreach ($usersData as $u) {
             $user = User::withTrashed()->where('email', $u['email'])->orWhere('nik', $u['nik'])->first();
             if ($user) {
@@ -184,14 +186,14 @@ class DatabaseSeeder extends Seeder
             }
             $user->roles()->sync([$roles[$u['role']]->id]);
             $users[$u['role']] = $user;
+            $usersByEmail[$u['email']] = $user;
         }
 
-        // 4. VEHICLES
-        $operasionalUser = $users['EDP_OPERASIONAL'];
+        // 4. VEHICLES (assigned explicitly: a vehicle is only claimable by its owner)
         $vehiclesData = [
-            ['code' => 'MTR-01', 'name' => 'Honda Beat EDP 01', 'vehicle_type' => VehicleType::MOTOR, 'plate_number' => 'B 3456 EDP', 'assigned_user_id' => $operasionalUser->id],
+            ['code' => 'MTR-01', 'name' => 'Honda Beat EDP 01', 'vehicle_type' => VehicleType::MOTOR, 'plate_number' => 'B 3456 EDP', 'assigned_user_id' => $usersByEmail['fandi@indomaret.co.id']->id],
             ['code' => 'MTR-02', 'name' => 'Yamaha NMAX EDP 02', 'vehicle_type' => VehicleType::MOTOR, 'plate_number' => 'B 4567 EDP', 'assigned_user_id' => null],
-            ['code' => 'MOB-01', 'name' => 'Toyota Avanza EDP 01', 'vehicle_type' => VehicleType::CAR, 'plate_number' => 'B 1234 EDP', 'assigned_user_id' => $operasionalUser->id],
+            ['code' => 'MOB-01', 'name' => 'Toyota Avanza EDP 01', 'vehicle_type' => VehicleType::CAR, 'plate_number' => 'B 1234 EDP', 'assigned_user_id' => $usersByEmail['amri@indomaret.co.id']->id],
             ['code' => 'MOB-02', 'name' => 'Daihatsu Gran Max EDP 02', 'vehicle_type' => VehicleType::CAR, 'plate_number' => 'B 2345 EDP', 'assigned_user_id' => null],
         ];
 
@@ -202,7 +204,8 @@ class DatabaseSeeder extends Seeder
                 if ($vehicle->trashed()) {
                     $vehicle->restore();
                 }
-                $vehicle->update($v);
+                // Keep owners assigned through Master Kendaraan; re-seeding must not reassign them
+                $vehicle->update(Arr::except($v, ['assigned_user_id']));
             } else {
                 $vehicle = Vehicle::create($v);
             }

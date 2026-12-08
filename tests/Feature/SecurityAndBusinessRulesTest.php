@@ -255,6 +255,7 @@ class SecurityAndBusinessRulesTest extends TestCase
     {
         $edpUser = $this->createUserWithRole('EDP_OPERASIONAL');
         $vehicle = Vehicle::firstOrFail();
+        $vehicle->update(['assigned_user_id' => $edpUser->id]);
 
         $priorClaim = Claim::create([
             'claim_number' => Claim::generateClaimNumber(),
