@@ -95,6 +95,22 @@
       </div>
     </div>
 
+    <!-- Top Bottleneck Highlight -->
+    <div
+      v-if="!isLoading && slaData.bottleneck_stage"
+      class="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+      :class="slaData.bottleneck_stage.breached_count > 0 ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-800'"
+    >
+      <div>
+        <span class="font-bold uppercase tracking-wider text-[10px]">Tahap Bottleneck Utama:</span>
+        <strong class="ml-1.5">{{ slaData.bottleneck_stage.stage_name }}</strong>
+        <span class="ml-2">({{ slaData.bottleneck_stage.breached_count }} breached • {{ slaData.bottleneck_stage.open_count || 0 }} antrean aktif)</span>
+      </div>
+      <router-link to="/reports/analytics" class="font-bold text-indigo-700 hover:underline shrink-0">
+        Heatmap &amp; Forecasting →
+      </router-link>
+    </div>
+
     <!-- Bottleneck Detection per Workflow Stage -->
     <div class="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

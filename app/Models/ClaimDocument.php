@@ -20,6 +20,7 @@ class ClaimDocument extends Model
         'mime_type',
         'file_size',
         'checksum_sha256',
+        'original_checksum_sha256',
         'latitude',
         'longitude',
         'gps_accuracy_meters',

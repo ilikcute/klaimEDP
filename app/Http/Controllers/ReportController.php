@@ -116,6 +116,17 @@ class ReportController extends Controller
         ]);
     }
 
+    public function analytics(Request $request): JsonResponse
+    {
+        $this->authorizeReport($request);
+        $months = max(3, min((int) ($request->months ?? 6), 12));
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->reportService->getPredictiveAnalyticsReport($months),
+        ]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         $user = $request->user();

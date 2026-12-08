@@ -36,7 +36,7 @@
 
             <!-- Helpful tip banner -->
             <div class="mt-2.5 px-4 py-2.5 bg-indigo-50 border border-indigo-100 rounded-xl text-[11px] text-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                <span>💡 Tip: Pada jendela cetak peramban, pilih orientasi <strong>Landscape</strong> atau <strong>Portrait</strong> dengan opsi <em>Background graphics</em> dicentang.</span>
+                <span>Tip: Pada jendela cetak peramban, pilih orientasi <strong>Landscape</strong> atau <strong>Portrait</strong> dengan opsi <em>Background graphics</em> dicentang.</span>
                 <span class="font-bold shrink-0">Standar PT. Indomarco Prismatama</span>
             </div>
         </div>
@@ -53,7 +53,18 @@
         </div>
 
         <!-- Error State -->
-        <div v-else-if="!claim" class="max-w-5xl mx-auto py-20 text-center text-slate-500 print:hidden">
+        <div v-else-if="loadError" role="alert" class="max-w-md mx-auto py-16 px-4 text-center space-y-3 print:hidden">
+            <p class="text-sm font-bold text-rose-700">{{ loadError }}</p>
+            <button
+                type="button"
+                @click="loadClaimData"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
+            >
+                Coba Lagi
+            </button>
+        </div>
+
+        <div v-else-if="!claim" class="max-w-5xl mx-auto py-20 text-center text-slate-600 print:hidden">
             Data klaim tidak ditemukan.
         </div>
 
@@ -315,7 +326,7 @@
                                 class="max-h-[380px] w-auto max-w-full object-contain rounded shadow-2xs print:shadow-none"
                             />
                             <div v-else class="text-center p-6 text-slate-600">
-                                <span aria-hidden="true" class="text-3xl block mb-2">📄</span>
+                                <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-700 mb-2">PDF</span>
                                 <span class="text-xs font-bold text-slate-700 block">{{ item.doc.original_filename }}</span>
                                 <span class="text-[10px] text-slate-600 block mt-1">(Dokumen PDF Lampiran Nota)</span>
                             </div>
@@ -326,7 +337,6 @@
                             <!-- GPS Location Coordinates -->
                             <div v-if="item.doc.latitude && item.doc.longitude" class="flex items-center justify-between flex-wrap gap-1">
                                 <span class="font-bold text-emerald-800 flex items-center gap-1">
-                                    <span aria-hidden="true">📍</span>
                                     <span>GPS: {{ Number(item.doc.latitude).toFixed(6) }}, {{ Number(item.doc.longitude).toFixed(6) }}</span>
                                     <span v-if="item.doc.gps_accuracy_meters" class="text-slate-600 font-normal">
                                         (±{{ Math.round(item.doc.gps_accuracy_meters) }}m)
@@ -347,15 +357,14 @@
                                     </a>
                                 </div>
                             </div>
-                            <div v-else class="text-slate-600 flex items-center gap-1">
-                                <span aria-hidden="true">📍</span>
+                            <div v-else class="text-slate-600">
                                 <span>GPS: Tidak terdeteksi saat foto diambil</span>
                             </div>
 
                             <!-- Time & File Info -->
                             <div class="flex items-center justify-between text-slate-600 pt-0.5">
                                 <span>
-                                    <span aria-hidden="true">⏰</span> Waktu: {{ formatDateTime(item.doc.captured_at || item.doc.created_at) }}
+                                    Waktu: {{ formatDateTime(item.doc.captured_at || item.doc.created_at) }}
                                 </span>
                                 <span>{{ item.doc.original_filename }} ({{ (item.doc.file_size / 1024).toFixed(0) }} KB)</span>
                             </div>
@@ -366,7 +375,6 @@
 
             <!-- Jika belum ada foto struk terlampir -->
             <div v-else class="py-12 text-center text-xs text-slate-600 border-2 border-dashed border-slate-200 rounded-2xl print:border-black">
-                <span aria-hidden="true" class="text-2xl block mb-1">📸</span>
                 <p class="font-bold text-slate-700">Tidak ada lampiran foto struk yang diunggah.</p>
                 <p class="text-[11px] text-slate-600 mt-1">Nota transaksi dicatat secara langsung di sistem.</p>
             </div>
@@ -389,6 +397,7 @@ const route = useRoute();
 const router = useRouter();
 
 const loading = ref(true);
+const loadError = ref("");
 const claim = ref(null);
 const docBlobUrls = ref({});
 
@@ -418,6 +427,7 @@ function triggerPrint() {
 
 async function loadClaimData() {
     loading.value = true;
+    loadError.value = "";
     revokeDocBlobUrls();
     try {
         const id = route.params.id;
@@ -439,7 +449,7 @@ async function loadClaimData() {
             })
         );
     } catch (err) {
-        alert("Gagal memuat rincian klaim untuk dicetak.");
+        loadError.value = err.response?.data?.message || "Gagal memuat rincian klaim untuk dicetak.";
     } finally {
         loading.value = false;
     }

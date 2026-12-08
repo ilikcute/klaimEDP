@@ -39,7 +39,7 @@
           class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           :class="activeTab === 'PENDING' ? 'bg-amber-500 text-white shadow-xs' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/60'"
         >
-          <span>⚡ Perlu Tindakan Saya</span>
+          <span>Perlu Tindakan Saya</span>
         </button>
         <button
           type="button"
@@ -131,6 +131,21 @@
       </div>
     </div>
 
+    <div
+      v-if="errorMessage"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <span>{{ errorMessage }}</span>
+      <button
+        type="button"
+        @click="fetchClaims"
+        class="min-h-[40px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs transition self-start sm:self-auto cursor-pointer"
+      >
+        Coba Lagi
+      </button>
+    </div>
+
     <!-- Desktop Data Table -->
     <div class="hidden lg:block bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
       <table class="w-full text-left text-xs">
@@ -203,7 +218,7 @@
               <span>{{ c.claim_number }}</span>
               <div v-if="isPendingAction(c)" class="mt-0.5">
                 <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">
-                  ⚡ Perlu Tindakan
+                  Perlu Tindakan
                 </span>
               </div>
             </td>
@@ -230,10 +245,10 @@
               <div v-if="c.claim_type === 'BBM' && (c.bbm_detail || c.bbmDetail)" class="space-y-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold font-mono text-[11px] border border-emerald-200" title="Jarak Tempuh (KM Klaim)">
-                    🛣️ {{ (c.bbm_detail || c.bbmDetail).distance_km }} KM
+                    {{ (c.bbm_detail || c.bbmDetail).distance_km }} KM
                   </span>
                   <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 font-bold font-mono text-[11px] border border-indigo-200" title="Bensin Sesuai Nota">
-                    ⛽ {{ (c.bbm_detail || c.bbmDetail).fuel_liter }} Liter
+                    {{ (c.bbm_detail || c.bbmDetail).fuel_liter }} Liter
                   </span>
                 </div>
                 <div class="flex items-center gap-1.5 text-[10px] text-slate-600 font-mono">
@@ -284,7 +299,7 @@
                   class="px-3 py-1.5 rounded-xl font-bold transition inline-flex items-center gap-1.5 text-xs shadow-xs"
                   :class="isPendingAction(c) ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'"
                 >
-                  <span v-if="isPendingAction(c)">⚡ Periksa & Putuskan →</span>
+                  <span v-if="isPendingAction(c)">Periksa &amp; Putuskan →</span>
                   <span v-else>Lihat Detail →</span>
                 </router-link>
               </div>
@@ -314,7 +329,7 @@
           <div>
             <span class="font-mono font-bold text-xs text-slate-900">{{ c.claim_number }}</span>
             <span v-if="isPendingAction(c)" class="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-800">
-              ⚡ Perlu Aksi
+              Perlu Aksi
             </span>
           </div>
           <StatusBadge :status="c.current_state" />
@@ -335,10 +350,10 @@
         <div v-if="c.claim_type === 'BBM' && (c.bbm_detail || c.bbmDetail)" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-bold text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-lg text-[11px]">
-              🛣️ {{ (c.bbm_detail || c.bbmDetail).distance_km }} KM
+              {{ (c.bbm_detail || c.bbmDetail).distance_km }} KM
             </span>
             <span class="font-bold text-indigo-800 bg-indigo-100/70 px-2 py-0.5 rounded-lg text-[11px]">
-              ⛽ {{ (c.bbm_detail || c.bbmDetail).fuel_liter }} Liter
+              {{ (c.bbm_detail || c.bbmDetail).fuel_liter }} Liter
             </span>
           </div>
           <span class="text-[11px] font-bold text-slate-600">
@@ -365,7 +380,7 @@
               class="min-h-[44px] px-3.5 py-2 rounded-xl font-bold transition inline-flex items-center gap-1 text-xs"
               :class="isPendingAction(c) ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700'"
             >
-              {{ isPendingAction(c) ? '⚡ Periksa & Putuskan →' : 'Detail →' }}
+              {{ isPendingAction(c) ? 'Periksa & Putuskan →' : 'Detail →' }}
             </router-link>
           </div>
         </div>
@@ -409,6 +424,7 @@ import StatusBadge from '../components/Common/StatusBadge.vue';
 const authStore = useAuthStore();
 const claims = ref([]);
 const loading = ref(false);
+const errorMessage = ref('');
 const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
 const activeTab = ref('ALL');
 
@@ -524,12 +540,13 @@ function changePage(newPage) {
 
 async function fetchClaims() {
   loading.value = true;
+  errorMessage.value = '';
   try {
     const res = await api.get('/claims', { params: filters });
     claims.value = res.data.data;
     pagination.value = res.data.pagination;
-  } catch (e) {
-    // ignore
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Gagal memuat daftar klaim. Periksa koneksi lalu coba lagi.';
   } finally {
     loading.value = false;
   }

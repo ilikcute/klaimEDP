@@ -1,37 +1,37 @@
 <template>
   <div class="space-y-6">
-    <!-- Top Welcome Banner -->
-    <div class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-700 rounded-3xl p-6 md:p-8 text-white shadow-xl shadow-indigo-700/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- Operational Header -->
+    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <div class="flex flex-wrap items-center gap-2 mb-3">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-xs text-xs font-semibold border border-white/15">
-            <span class="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
             <span>Role: {{ authStore.primaryRole }}</span>
           </div>
           <router-link
             v-if="pendingTasks.length > 0"
             to="/tasks"
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 text-xs font-semibold border border-amber-300/30 transition"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold border border-amber-200 transition"
           >
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-300 motion-safe:animate-pulse" aria-hidden="true"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
             <span>{{ pendingTasks.length }} tugas perlu ditinjau</span>
           </router-link>
         </div>
-        <h1 class="text-xl md:text-2xl font-black tracking-tight">
-          Halo, {{ authStore.user?.name || 'Pengguna' }}!
+        <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
+          Halo, {{ authStore.user?.name || 'Pengguna' }}
         </h1>
-        <p class="text-indigo-100 text-xs md:text-sm mt-1 max-w-xl">
+        <p class="text-slate-600 text-xs md:text-sm mt-1 max-w-xl">
           Ringkasan pengajuan, status verifikasi workflow, SLA layanan, dan realisasi reimbursement EDP.
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           @click="fetchDashboard"
           :disabled="loading"
           aria-label="Muat ulang data dashboard"
-          class="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-200 transition flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
         >
           <svg
             aria-hidden="true"
@@ -47,9 +47,17 @@
         </button>
 
         <router-link
+          v-if="canViewReports"
+          to="/reports/analytics"
+          class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-semibold text-xs transition flex items-center gap-1.5 whitespace-nowrap"
+        >
+          <span>Analitik &amp; Prediksi</span>
+        </router-link>
+
+        <router-link
           v-if="pendingTasks.length > 0"
           to="/tasks"
-          class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-1.5"
+          class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs transition flex items-center gap-1.5"
         >
           <span>Antrean Tugas ({{ pendingTasks.length }})</span>
         </router-link>
@@ -57,7 +65,7 @@
         <router-link
           v-if="canCreateClaim"
           to="/claims/create"
-          class="px-5 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-xs shadow-md hover:bg-indigo-50 transition flex items-center gap-2 whitespace-nowrap shrink-0"
+          class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
           <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
@@ -480,40 +488,40 @@
             </div>
           </div>
 
-          <!-- Management Approval Rule Callout -->
-          <div class="bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-transparent rounded-3xl border border-amber-200/70 p-6">
-            <div class="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider mb-2">
-              <svg class="w-4 h-4 text-amber-700" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <!-- Collapsible Policy & BBM Reference -->
+          <details class="bg-white rounded-2xl border border-slate-200/80 shadow-xs group">
+            <summary class="px-5 py-4 cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 select-none">
+              <span>Referensi Kebijakan &amp; Standar BBM</span>
+              <svg
+                aria-hidden="true"
+                class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
               </svg>
-              <h2>Kebijakan Approval DBM / BM</h2>
-            </div>
-            <p class="text-xs text-slate-700 leading-relaxed mb-3">
-              Sistem menggunakan aturan formal <strong class="text-slate-900">ANY_OF (DBM OR BM)</strong> dengan kuorum minimal 1 persetujuan. Salah satu persetujuan langsung memenuhi gate manajemen tanpa duplikasi.
-            </p>
-            <div class="flex items-center gap-2 text-[11px] font-bold text-amber-900 bg-amber-100/70 px-3 py-1.5 rounded-xl border border-amber-200">
-              <span>Kuorum: 1 Approver</span>
-              <span aria-hidden="true">•</span>
-              <span>Eligible: DBM &amp; BM</span>
-            </div>
-          </div>
-
-          <!-- BBM Standard Reference Card -->
-          <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">
-              Standar Rasio Konsumsi BBM
-            </h2>
-            <div class="space-y-2 text-xs">
-              <div class="flex justify-between items-center p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                <span class="font-medium text-slate-700">Sepeda Motor</span>
-                <span class="font-bold font-mono text-indigo-700">{{ formatBbmStandard('MOTOR', '40.00') }} KM / Liter</span>
+            </summary>
+            <div class="px-5 pb-5 pt-1 border-t border-slate-100 space-y-4">
+              <div class="space-y-1.5 text-xs">
+                <p class="font-bold text-slate-800">Approval Manajemen (DBM / BM)</p>
+                <p class="text-slate-600 leading-relaxed">
+                  Kuorum minimal 1 persetujuan (<strong class="text-slate-900">ANY_OF: DBM atau BM</strong>). Salah satu persetujuan langsung memenuhi gate manajemen.
+                </p>
               </div>
-              <div class="flex justify-between items-center p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                <span class="font-medium text-slate-700">Mobil Operasional</span>
-                <span class="font-bold font-mono text-indigo-700">{{ formatBbmStandard('CAR', '13.00') }} KM / Liter</span>
+              <div class="space-y-2 text-xs">
+                <p class="font-bold text-slate-800">Standar Rasio Konsumsi BBM</p>
+                <div class="flex justify-between items-center p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                  <span class="font-medium text-slate-700">Sepeda Motor</span>
+                  <span class="font-bold font-mono text-indigo-700">{{ formatBbmStandard('MOTOR', '40.00') }} KM / Liter</span>
+                </div>
+                <div class="flex justify-between items-center p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                  <span class="font-medium text-slate-700">Mobil Operasional</span>
+                  <span class="font-bold font-mono text-indigo-700">{{ formatBbmStandard('CAR', '13.00') }} KM / Liter</span>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
       </div>
     </template>
@@ -565,7 +573,7 @@ const healthBarClass = computed(() => {
   const pct = Number(healthSummary.value.utilization_percent) || 0;
   if (pct >= 90) return 'bg-rose-500';
   if (pct >= 75) return 'bg-amber-500';
-  return 'bg-gradient-to-r from-indigo-500 to-emerald-500';
+  return 'bg-indigo-600';
 });
 
 const slaHealthBadge = computed(() => {

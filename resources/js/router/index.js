@@ -3,28 +3,6 @@ import { useAuthStore } from '../stores/auth';
 
 import Login from '../pages/Login.vue';
 import AppLayout from '../components/Layout/AppLayout.vue';
-import Dashboard from '../pages/Dashboard.vue';
-import ClaimList from '../pages/ClaimList.vue';
-import ClaimDetail from '../pages/ClaimDetail.vue';
-import CreateClaim from '../pages/CreateClaim.vue';
-import ClaimPrint from '../pages/ClaimPrint.vue';
-import TaskQueue from '../pages/TaskQueue.vue';
-import ReportHub from '../pages/reports/ReportHub.vue';
-import ReportByType from '../pages/reports/ReportByType.vue';
-import ReportHistorical from '../pages/reports/ReportHistorical.vue';
-import ReportSla from '../pages/reports/ReportSla.vue';
-import ReportBbm from '../pages/reports/ReportBbm.vue';
-import ReportHealth from '../pages/reports/ReportHealth.vue';
-import ReportApprovals from '../pages/reports/ReportApprovals.vue';
-import ReportAging from '../pages/reports/ReportAging.vue';
-import ReportDuplicates from '../pages/reports/ReportDuplicates.vue';
-import EdpOperasionalList from '../pages/master/EdpOperasionalList.vue';
-import VehicleList from '../pages/master/VehicleList.vue';
-import UserList from '../pages/users/UserList.vue';
-import UserCreate from '../pages/users/UserCreate.vue';
-import UserPermissions from '../pages/users/UserPermissions.vue';
-import RoleMatrix from '../pages/users/RoleMatrix.vue';
-import AuditLog from '../pages/AuditLog.vue';
 
 const routes = [
     {
@@ -41,122 +19,127 @@ const routes = [
             {
                 path: '',
                 name: 'dashboard',
-                component: Dashboard,
+                component: () => import('../pages/Dashboard.vue'),
             },
             {
                 path: 'claims',
                 name: 'claims.index',
-                component: ClaimList,
+                component: () => import('../pages/ClaimList.vue'),
             },
             {
                 path: 'claims/create',
                 name: 'claims.create',
-                component: CreateClaim,
+                component: () => import('../pages/CreateClaim.vue'),
             },
             {
                 path: 'claims/:id',
                 name: 'claims.show',
-                component: ClaimDetail,
+                component: () => import('../pages/ClaimDetail.vue'),
             },
             {
                 path: 'claims/:id/print',
                 name: 'claims.print',
-                component: ClaimPrint,
+                component: () => import('../pages/ClaimPrint.vue'),
             },
             {
                 path: 'tasks',
                 name: 'tasks.index',
-                component: TaskQueue,
+                component: () => import('../pages/TaskQueue.vue'),
             },
             {
                 path: 'reports',
                 name: 'reports.index',
-                component: ReportHub,
+                component: () => import('../pages/reports/ReportHub.vue'),
             },
             {
                 path: 'reports/by-type',
                 name: 'reports.by-type',
-                component: ReportByType,
+                component: () => import('../pages/reports/ReportByType.vue'),
             },
             {
                 path: 'reports/historical',
                 name: 'reports.historical',
-                component: ReportHistorical,
+                component: () => import('../pages/reports/ReportHistorical.vue'),
             },
             {
                 path: 'reports/sla',
                 name: 'reports.sla',
-                component: ReportSla,
+                component: () => import('../pages/reports/ReportSla.vue'),
             },
             {
                 path: 'reports/bbm',
                 name: 'reports.bbm',
-                component: ReportBbm,
+                component: () => import('../pages/reports/ReportBbm.vue'),
             },
             {
                 path: 'reports/health',
                 name: 'reports.health',
-                component: ReportHealth,
+                component: () => import('../pages/reports/ReportHealth.vue'),
             },
             {
                 path: 'reports/approvals',
                 name: 'reports.approvals',
-                component: ReportApprovals,
+                component: () => import('../pages/reports/ReportApprovals.vue'),
             },
             {
                 path: 'reports/aging',
                 name: 'reports.aging',
-                component: ReportAging,
+                component: () => import('../pages/reports/ReportAging.vue'),
             },
             {
                 path: 'reports/duplicates',
                 name: 'reports.duplicates',
-                component: ReportDuplicates,
+                component: () => import('../pages/reports/ReportDuplicates.vue'),
+            },
+            {
+                path: 'reports/analytics',
+                name: 'reports.analytics',
+                component: () => import('../pages/reports/ReportAnalytics.vue'),
             },
             {
                 path: 'master/edp-operasional',
                 name: 'master.edp-operasional',
-                component: EdpOperasionalList,
+                component: () => import('../pages/master/EdpOperasionalList.vue'),
             },
             {
                 path: 'master/vehicles',
                 name: 'master.vehicles',
-                component: VehicleList,
+                component: () => import('../pages/master/VehicleList.vue'),
             },
             {
                 path: 'audit',
                 name: 'audit.index',
-                component: AuditLog,
+                component: () => import('../pages/AuditLog.vue'),
                 meta: { requiresPermission: 'page.audit' },
             },
             {
                 path: 'users',
                 name: 'users.index',
-                component: UserList,
+                component: () => import('../pages/users/UserList.vue'),
                 meta: { requiresPermission: 'page.users' },
             },
             {
                 path: 'users/create',
                 name: 'users.create',
-                component: UserCreate,
+                component: () => import('../pages/users/UserCreate.vue'),
                 meta: { requiresPermission: 'page.users' },
             },
             {
                 path: 'users/:id/permissions',
                 name: 'users.permissions',
-                component: UserPermissions,
+                component: () => import('../pages/users/UserPermissions.vue'),
                 meta: { requiresPermission: 'page.users' },
             },
             {
                 path: 'users/:id/edit',
                 name: 'users.edit',
-                component: UserPermissions,
+                component: () => import('../pages/users/UserPermissions.vue'),
                 meta: { requiresPermission: 'page.users' },
             },
             {
                 path: 'users/roles',
                 name: 'users.roles',
-                component: RoleMatrix,
+                component: () => import('../pages/users/RoleMatrix.vue'),
                 meta: { requiresPermission: 'page.users' },
             },
         ],

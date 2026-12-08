@@ -12,6 +12,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SpbuLocationController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WorkflowController;
@@ -65,9 +66,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/claims/{claim}/payment', [PaymentController::class, 'show']);
 
-    // Master Data (EDP Operasional & Kendaraan)
+    // Master Data (EDP Operasional, Kendaraan, & SPBU)
     Route::apiResource('master/edp-operasional', EdpOperasionalController::class);
     Route::apiResource('master/vehicles', VehicleController::class);
+    Route::get('/spbu-locations', [SpbuLocationController::class, 'index']);
+    Route::post('/spbu-locations', [SpbuLocationController::class, 'store']);
+    Route::delete('/spbu-locations/{spbuLocation}', [SpbuLocationController::class, 'destroy']);
 
     // BBM
     Route::get('/bbm/standards', [BbmController::class, 'getStandards']);
@@ -90,6 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/aging', [ReportController::class, 'aging']);
     Route::get('/reports/management-approval', [ReportController::class, 'managementApproval']);
     Route::get('/reports/duplicates', [ReportController::class, 'duplicates']);
+    Route::get('/reports/analytics', [ReportController::class, 'analytics']);
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index']);

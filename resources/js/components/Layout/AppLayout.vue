@@ -33,11 +33,11 @@
       >
         <template v-if="!isCollapsed">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-black text-white text-lg shadow-md shadow-indigo-500/20 shrink-0" aria-hidden="true">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-white text-lg shadow-xs shrink-0" aria-hidden="true">
               K
             </div>
             <div class="min-w-0">
-              <span class="block font-extrabold text-sm tracking-wide bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent truncate">
+              <span class="block font-extrabold text-sm tracking-wide text-white truncate">
                 KlaimEDP
               </span>
               <p class="text-[10px] text-slate-300 font-medium tracking-wider uppercase truncate">
@@ -69,7 +69,7 @@
           <button
             type="button"
             @click="toggleSidebar"
-            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 hover:from-indigo-500 hover:to-violet-400 flex items-center justify-center font-black text-white text-lg shadow-md shadow-indigo-500/20 group relative transition"
+            class="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 flex items-center justify-center font-black text-white text-lg shadow-xs group relative transition cursor-pointer"
             title="Perbesar Sidebar (Maximize)"
             aria-label="Perbesar sidebar navigasi"
           >
@@ -87,7 +87,7 @@
         <div v-if="canCreateClaim" class="pb-3 mb-2 border-b border-slate-800/80">
           <router-link
             to="/claims/create"
-            class="flex items-center rounded-xl text-xs font-bold transition bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/20 hover:opacity-95"
+            class="flex items-center rounded-xl text-xs font-bold transition bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs"
             :class="[
               isCollapsed ? 'justify-center py-2.5 px-0' : 'gap-3 px-3.5 py-2.5',
               $route.path === '/claims/create' ? 'ring-2 ring-white/50' : ''
@@ -299,17 +299,26 @@
           </div>
         </div>
 
-        <!-- Right: Notification & Mobile User -->
-        <div class="flex items-center gap-3">
+        <!-- Right: PWA Install, Notification & Mobile User -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button
+            v-if="deferredInstallPrompt"
+            type="button"
+            @click="installPwa"
+            class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+          >
+            Install App
+          </button>
+
           <!-- Notification Bell -->
-          <div class="relative">
+          <div ref="notificationRef" class="relative">
             <button
               type="button"
               @click="toggleNotifications"
               :aria-expanded="showNotifications"
               aria-haspopup="true"
               :aria-label="unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : 'Notifikasi'"
-              class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 relative transition"
+              class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 relative transition cursor-pointer"
             >
               <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -330,11 +339,21 @@
               aria-label="Daftar Notifikasi"
               class="absolute right-0 mt-2 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 animate-in fade-in zoom-in-95 duration-150"
             >
-              <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between text-xs">
+              <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between text-xs gap-2">
                 <span class="font-bold text-slate-800">Notifikasi</span>
-                <button type="button" @click="markAllRead" class="text-indigo-700 hover:underline text-[11px] font-semibold">
-                  Tandai Dibaca
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    v-if="browserNotifSupported && browserNotifPermission !== 'granted'"
+                    type="button"
+                    @click="enableBrowserNotifications"
+                    class="text-slate-600 hover:text-indigo-700 text-[11px] font-semibold cursor-pointer"
+                  >
+                    Aktifkan Push
+                  </button>
+                  <button type="button" @click="markAllRead" class="text-indigo-700 hover:underline text-[11px] font-semibold cursor-pointer">
+                    Tandai Dibaca
+                  </button>
+                </div>
               </div>
               <div class="max-h-72 overflow-y-auto divide-y divide-slate-50 py-1">
                 <div v-if="notifications.length === 0" class="p-4 text-center text-xs text-slate-600">
@@ -362,6 +381,15 @@
         </div>
       </header>
 
+      <!-- Offline Connectivity Banner -->
+      <div
+        v-if="!isOnline"
+        role="status"
+        class="bg-amber-100 border-b border-amber-300 text-amber-950 px-4 py-2 text-xs font-semibold text-center print:hidden"
+      >
+        Mode Offline — Koneksi internet terputus. Draf klaim tetap tersimpan lokal di perangkat hingga terhubung kembali.
+      </div>
+
       <!-- Router View Container -->
       <main id="main-content" tabindex="-1" class="flex-1 min-w-0 overflow-x-clip p-4 md:p-8 max-w-7xl w-full mx-auto print:p-0 print:m-0 print:max-w-none print:w-full print:overflow-visible focus:outline-hidden">
         <router-view />
@@ -385,7 +413,7 @@
       </router-link>
 
       <!-- Center Plus Button -->
-      <router-link v-if="canCreateClaim" to="/claims/create" aria-label="Buat klaim baru" title="Buat Klaim Baru" class="-mt-5 w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/30">
+      <router-link v-if="canCreateClaim" to="/claims/create" aria-label="Buat klaim baru" title="Buat Klaim Baru" class="-mt-5 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-600/25">
         <svg class="w-6 h-6" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
         </svg>
@@ -417,8 +445,15 @@ import api from '../../api/client';
 const route = useRoute();
 const authStore = useAuthStore();
 const showNotifications = ref(false);
+const notificationRef = ref(null);
 const notifications = ref([]);
 const unreadCount = ref(0);
+const isOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+const deferredInstallPrompt = ref(null);
+const browserNotifSupported = typeof window !== 'undefined' && 'Notification' in window;
+const browserNotifPermission = ref(browserNotifSupported ? window.Notification.permission : 'denied');
+let lastSeenNotifId = null;
+let notifPollTimer = null;
 const isSidebarCollapsed = ref(localStorage.getItem('klaimedp_sidebar_collapsed') === 'true');
 const isMobileMenuOpen = ref(false);
 const isCollapsed = computed(() => isSidebarCollapsed.value && !isMobileMenuOpen.value);
@@ -447,7 +482,8 @@ const reportLinks = [
   { to: '/reports/health', label: 'Plafon Kesehatan', dot: 'bg-teal-400' },
   { to: '/reports/approvals', label: 'Approval DBM/BM', dot: 'bg-violet-400' },
   { to: '/reports/aging', label: 'Aging Klaim', dot: 'bg-yellow-400' },
-  { to: '/reports/duplicates', label: 'Deteksi Duplikasi', dot: 'bg-rose-400' },
+  { to: '/reports/duplicates', label: 'Fraud & Duplikasi', dot: 'bg-rose-400' },
+  { to: '/reports/analytics', label: 'Heatmap & Prediksi', dot: 'bg-indigo-300' },
 ];
 
 watch(() => route.fullPath, () => {
@@ -593,13 +629,72 @@ function toggleSidebar() {
   }
 }
 
-async function fetchNotifications() {
+async function fetchNotifications(triggerBrowserPush = false) {
+  if (!isOnline.value) return;
   try {
     const res = await api.get('/notifications');
-    notifications.value = res.data.data;
+    const items = res.data.data || [];
+    notifications.value = items;
     unreadCount.value = res.data.unread_count;
+
+    const newest = items[0];
+    if (triggerBrowserPush && newest && !newest.read_at && lastSeenNotifId !== null && newest.id > lastSeenNotifId) {
+      dispatchBrowserNotification(newest);
+    }
+    if (newest) {
+      lastSeenNotifId = Math.max(lastSeenNotifId || 0, newest.id);
+    }
   } catch (e) {
     // ignore
+  }
+}
+
+async function enableBrowserNotifications() {
+  if (!browserNotifSupported) return;
+  try {
+    const result = await window.Notification.requestPermission();
+    browserNotifPermission.value = result;
+  } catch {
+    // ignore
+  }
+}
+
+function dispatchBrowserNotification(item) {
+  if (!browserNotifSupported || window.Notification.permission !== 'granted') return;
+  const targetUrl = item.reference_id && String(item.reference_type || '').includes('Claim')
+    ? `/claims/${item.reference_id}`
+    : '/';
+  const options = {
+    body: item.message,
+    icon: '/icons/icon-192.png',
+    tag: `klaimedp-notif-${item.id}`,
+    data: { url: targetUrl },
+  };
+  if (navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.ready
+      .then((reg) => reg.showNotification(item.title, options))
+      .catch(() => new window.Notification(item.title, options));
+  } else {
+    new window.Notification(item.title, options);
+  }
+}
+
+async function installPwa() {
+  if (!deferredInstallPrompt.value) return;
+  deferredInstallPrompt.value.prompt();
+  await deferredInstallPrompt.value.userChoice;
+  deferredInstallPrompt.value = null;
+}
+
+function handleBeforeInstallPrompt(e) {
+  e.preventDefault();
+  deferredInstallPrompt.value = e;
+}
+
+function handleOnlineStatus() {
+  isOnline.value = navigator.onLine;
+  if (isOnline.value) {
+    fetchNotifications(true);
   }
 }
 
@@ -626,6 +721,12 @@ function handleEscape(e) {
   }
 }
 
+function handleOutsideClick(e) {
+  if (showNotifications.value && notificationRef.value && !notificationRef.value.contains(e.target)) {
+    showNotifications.value = false;
+  }
+}
+
 function formatTimeAgo(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -634,11 +735,27 @@ function formatTimeAgo(dateStr) {
 
 onMounted(() => {
   authStore.fetchUser();
-  fetchNotifications();
+  fetchNotifications(false);
   window.addEventListener('keydown', handleEscape);
+  document.addEventListener('pointerdown', handleOutsideClick);
+  window.addEventListener('online', handleOnlineStatus);
+  window.addEventListener('offline', handleOnlineStatus);
+  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  notifPollTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      fetchNotifications(true);
+    }
+  }, 60000);
 });
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleEscape);
+  document.removeEventListener('pointerdown', handleOutsideClick);
+  window.removeEventListener('online', handleOnlineStatus);
+  window.removeEventListener('offline', handleOnlineStatus);
+  window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  if (notifPollTimer) {
+    window.clearInterval(notifPollTimer);
+  }
 });
 </script>

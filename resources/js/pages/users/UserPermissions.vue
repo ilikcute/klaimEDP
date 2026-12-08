@@ -141,6 +141,28 @@
               </option>
             </select>
           </div>
+
+          <div>
+            <label for="edit-phone" class="block font-bold text-xs text-slate-700 mb-1.5">No. WhatsApp (Notifikasi)</label>
+            <input
+              id="edit-phone"
+              v-model="form.phone"
+              type="tel"
+              placeholder="Contoh: 081234567890"
+              class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono transition"
+            />
+          </div>
+
+          <div>
+            <label for="edit-telegram" class="block font-bold text-xs text-slate-700 mb-1.5">Telegram Chat ID</label>
+            <input
+              id="edit-telegram"
+              v-model="form.telegram_chat_id"
+              type="text"
+              placeholder="Contoh: 123456789"
+              class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono transition"
+            />
+          </div>
         </div>
 
         <div class="pt-1">
@@ -338,6 +360,8 @@ const form = reactive({
   email: '',
   nik: '',
   wilayah: '',
+  phone: '',
+  telegram_chat_id: '',
   password: '',
   role: '',
   is_active: true,
@@ -370,6 +394,8 @@ async function loadData() {
     form.email = user.value.email;
     form.nik = user.value.nik || '';
     form.wilayah = user.value.wilayah || '';
+    form.phone = user.value.phone || '';
+    form.telegram_chat_id = user.value.telegram_chat_id || '';
     form.is_active = !!user.value.is_active;
     form.role = user.value.roles?.[0]?.name || 'EDP_OPERASIONAL';
 
@@ -414,6 +440,8 @@ async function savePermissions() {
       name: form.name,
       nik: form.nik || null,
       wilayah: form.wilayah || null,
+      phone: form.phone || null,
+      telegram_chat_id: form.telegram_chat_id || null,
       role: form.role,
       is_active: form.is_active,
       permissions: form.permissions,

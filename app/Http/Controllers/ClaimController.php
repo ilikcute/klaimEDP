@@ -4,11 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Enums\ClaimState;
 use App\Enums\ClaimType;
+use App\Models\AuditEvent;
 use App\Models\Claim;
+use App\Models\ClaimDocument;
+use App\Models\ClaimReceipt;
+use App\Models\Payment;
 use App\Models\WorkflowDefinition;
 use App\Models\WorkflowInstance;
 use App\Services\AuditService;
 use App\Services\BbmService;
+use App\Services\FraudDetectionService;
 use App\Services\HealthService;
 use App\Services\WorkflowEngine;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +26,8 @@ class ClaimController extends Controller
         protected WorkflowEngine $workflowEngine,
         protected AuditService $auditService,
         protected BbmService $bbmService,
-        protected HealthService $healthService
+        protected HealthService $healthService,
+        protected FraudDetectionService $fraudDetectionService
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -181,11 +187,35 @@ class ClaimController extends Controller
         ]);
 
         $allowedActions = $this->workflowEngine->getAllowedActions($claim, $user);
+        $fraudAnalysis = $this->fraudDetectionService->analyzeClaim($claim);
+
+        $docIds = $claim->documents->pluck('id')->all();
+        $receiptIds = $claim->receipts->pluck('id')->all();
+        $paymentId = $claim->payment?->id;
+
+        $auditEvents = AuditEvent::with('actor:id,name')
+            ->where(function ($q) use ($claim, $docIds, $receiptIds, $paymentId) {
+                $q->where(fn ($sub) => $sub->where('entity_type', Claim::class)->where('entity_id', $claim->id));
+                if (!empty($docIds)) {
+                    $q->orWhere(fn ($sub) => $sub->where('entity_type', ClaimDocument::class)->whereIn('entity_id', $docIds));
+                }
+                if (!empty($receiptIds)) {
+                    $q->orWhere(fn ($sub) => $sub->where('entity_type', ClaimReceipt::class)->whereIn('entity_id', $receiptIds));
+                }
+                if ($paymentId) {
+                    $q->orWhere(fn ($sub) => $sub->where('entity_type', Payment::class)->where('entity_id', $paymentId));
+                }
+            })
+            ->latest('id')
+            ->limit(50)
+            ->get();
 
         return response()->json([
             'success' => true,
             'data' => array_merge($claim->toArray(), [
                 'allowed_actions' => $allowedActions,
+                'fraud_analysis' => $fraudAnalysis,
+                'audit_events' => $auditEvents,
             ]),
         ]);
     }

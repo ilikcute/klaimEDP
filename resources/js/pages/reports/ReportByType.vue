@@ -43,6 +43,15 @@
       </div>
     </div>
 
+    <div
+      v-if="errorMessage"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
+    >
+      <span>{{ errorMessage }}</span>
+      <button type="button" @click="errorMessage = ''" aria-label="Tutup pesan error" class="p-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer">✕</button>
+    </div>
+
     <!-- Loading Skeleton -->
     <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-3 gap-4 motion-safe:animate-pulse">
       <div v-for="i in 3" :key="i" class="h-36 bg-slate-200/60 rounded-3xl"></div>
@@ -57,13 +66,10 @@
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm" :class="getTypeBadgeClass(item.type)">
-              {{ getTypeIcon(item.type) }}
+            <span class="px-2 py-1 rounded-lg font-mono font-bold text-[10px]" :class="getTypeBadgeClass(item.type)">
+              {{ item.type }}
             </span>
-            <div>
-              <p class="text-xs font-bold text-slate-800">{{ item.label }}</p>
-              <p class="text-[10px] text-slate-600 font-mono">{{ item.type }}</p>
-            </div>
+            <p class="text-xs font-bold text-slate-800">{{ item.label }}</p>
           </div>
           <span class="text-xs font-black px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-mono">
             {{ item.percentage }}%
@@ -121,7 +127,7 @@
         >
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 font-bold text-slate-800">
-              <span aria-hidden="true">{{ getTypeIcon(item.type) }}</span>
+              <span class="px-1.5 py-0.5 rounded font-mono text-[10px]" :class="getTypeBadgeClass(item.type)">{{ item.type }}</span>
               <span>{{ item.label }}</span>
             </div>
             <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-mono font-black text-[11px]">
@@ -163,7 +169,7 @@
             </tr>
             <tr v-for="item in byTypeData" :key="item.type" class="hover:bg-slate-50">
               <td class="py-3.5 font-bold text-slate-800 flex items-center gap-2">
-                <span>{{ getTypeIcon(item.type) }}</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px]" :class="getTypeBadgeClass(item.type)">{{ item.type }}</span>
                 <span>{{ item.label }}</span>
               </td>
               <td class="py-3.5 text-right font-mono text-slate-700">{{ item.count }} Klaim</td>
@@ -194,25 +200,20 @@ import { useAuthStore } from '../../stores/auth';
 
 const authStore = useAuthStore();
 const isLoading = ref(true);
+const errorMessage = ref('');
 const byTypeData = ref([]);
 
 async function exportCsv() {
+  errorMessage.value = '';
   try {
     await downloadAuthenticatedFile('/reports/claims/export', 'rekap_klaim.csv');
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal mengekspor CSV klaim.');
+    errorMessage.value = err.response?.data?.message || 'Gagal mengekspor CSV klaim.';
   }
 }
 
 function formatNumber(num) {
   return new Intl.NumberFormat('id-ID').format(num || 0);
-}
-
-function getTypeIcon(type) {
-  if (type === 'BBM') return '⛽';
-  if (type === 'TOL') return '🛣️';
-  if (type === 'HEALTH') return '🏥';
-  return '📄';
 }
 
 function getTypeBadgeClass(type) {
@@ -239,11 +240,12 @@ const totalVolume = computed(() => {
 
 async function fetchData() {
   isLoading.value = true;
+  errorMessage.value = '';
   try {
     const res = await api.get('/reports/by-type');
     byTypeData.value = res.data.data || [];
-  } catch (e) {
-    // handled
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Gagal memuat laporan kategori klaim.';
   } finally {
     isLoading.value = false;
   }

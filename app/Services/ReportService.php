@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 class ReportService
 {
+    public function __construct(protected FraudDetectionService $fraudDetectionService) {}
+
     public function getDashboardKPI(User $user): array
     {
         $query = Claim::query()->forUser($user);
@@ -242,19 +244,32 @@ class ReportService
         $median = $this->calculatePercentile($durations, 50);
         $p90 = $this->calculatePercentile($durations, 90);
 
-        // Stage breakdown (counts both completed breaches and open overdue instances)
+        // Stage breakdown (counts completed breaches, open overdue breaches, and live open queue)
         $stageBreakdown = DB::table('sla_instances')
             ->join('workflow_stages', 'sla_instances.workflow_stage_id', '=', 'workflow_stages.id')
             ->select(
                 'workflow_stages.name as stage_name',
                 'workflow_stages.code as stage_code',
                 DB::raw('COUNT(*) as total'),
+                DB::raw('SUM(CASE WHEN sla_instances.completed_at IS NULL THEN 1 ELSE 0 END) as open_count'),
                 DB::raw('AVG(duration_minutes) as avg_duration'),
                 DB::raw("SUM(CASE WHEN sla_instances.status = 'BREACHED' OR (sla_instances.completed_at IS NULL AND sla_instances.due_at < ?) THEN 1 ELSE 0 END) as breached_count")
             )
             ->addBinding($now, 'select')
             ->groupBy('workflow_stages.id', 'workflow_stages.name', 'workflow_stages.code')
-            ->get();
+            ->get()
+            ->map(function ($row) {
+                $total = (int) $row->total;
+                $breached = (int) $row->breached_count;
+                $row->open_count = (int) $row->open_count;
+                $row->breached_count = $breached;
+                $row->breach_rate = $total > 0 ? round(($breached / $total) * 100, 1) : 0.0;
+                return $row;
+            });
+
+        $bottleneckStage = $stageBreakdown
+            ->sortByDesc(fn ($s) => [$s->breached_count, $s->open_count, (float) ($s->avg_duration ?? 0)])
+            ->first();
 
         return [
             'metrics' => [
@@ -266,7 +281,8 @@ class ReportService
                 'median_duration_hours' => round($median / 60, 1),
                 'p90_duration_hours' => round($p90 / 60, 1),
             ],
-            'stage_breakdown' => $stageBreakdown,
+            'bottleneck_stage' => $bottleneckStage,
+            'stage_breakdown' => $stageBreakdown->values(),
         ];
     }
 
@@ -465,10 +481,173 @@ class ReportService
             ->limit(50)
             ->get();
 
+        $fraudReport = $this->fraudDetectionService->getSystemFraudReport();
+
         return [
             'potential_duplicates_count' => $duplicates->count(),
             'records' => $duplicates,
+            'duplicate_documents' => $fraudReport['duplicate_documents'],
+            'odometer_anomalies' => $fraudReport['odometer_anomalies'],
+            'gps_mismatches' => $fraudReport['gps_mismatches'],
+            'registered_spbu_count' => $fraudReport['registered_spbu_count'],
+            'total_fraud_alerts' => $duplicates->count()
+                + count($fraudReport['duplicate_documents'])
+                + count($fraudReport['odometer_anomalies'])
+                + count($fraudReport['gps_mismatches']),
         ];
+    }
+
+    public function getRegionalHeatmapReport(): array
+    {
+        $rows = Claim::query()
+            ->join('users', 'claims.requester_id', '=', 'users.id')
+            ->whereNotIn('claims.current_state', [ClaimState::REJECTED->value, ClaimState::CANCELLED->value])
+            ->select(
+                'users.wilayah',
+                'claims.requester_id',
+                'claims.total_amount',
+                'claims.current_state'
+            )
+            ->get();
+
+        $grouped = [];
+        foreach ($rows as $row) {
+            $raw = trim((string) ($row->wilayah ?? ''));
+            $label = $raw !== '' ? ucwords(strtolower($raw)) : 'Tanpa Wilayah';
+            $key = strtolower($label);
+
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'wilayah' => $label,
+                    'claim_count' => 0,
+                    'total_amount' => 0.0,
+                    'paid_amount' => 0.0,
+                    'requesters' => [],
+                ];
+            }
+
+            $grouped[$key]['claim_count']++;
+            $grouped[$key]['total_amount'] += (float) $row->total_amount;
+            $stateVal = $row->current_state instanceof ClaimState ? $row->current_state->value : (string) $row->current_state;
+            if ($stateVal === ClaimState::PAID->value) {
+                $grouped[$key]['paid_amount'] += (float) $row->total_amount;
+            }
+            $grouped[$key]['requesters'][$row->requester_id] = true;
+        }
+
+        $regions = array_values($grouped);
+        usort($regions, fn ($a, $b) => $b['total_amount'] <=> $a['total_amount'] ?: $b['claim_count'] <=> $a['claim_count']);
+
+        $maxAmount = !empty($regions) ? max(array_column($regions, 'total_amount')) : 0.0;
+        $maxCount = !empty($regions) ? max(array_column($regions, 'claim_count')) : 0;
+        $grandAmount = array_sum(array_column($regions, 'total_amount'));
+
+        $formatted = array_map(function ($r) use ($maxAmount, $maxCount, $grandAmount) {
+            $intensity = $maxAmount > 0
+                ? (int) round(($r['total_amount'] / $maxAmount) * 100)
+                : ($maxCount > 0 ? (int) round(($r['claim_count'] / $maxCount) * 100) : 0);
+
+            return [
+                'wilayah' => $r['wilayah'],
+                'claim_count' => $r['claim_count'],
+                'unique_requesters' => count($r['requesters']),
+                'total_amount' => round($r['total_amount'], 2),
+                'paid_amount' => round($r['paid_amount'], 2),
+                'share_percent' => $grandAmount > 0 ? round(($r['total_amount'] / $grandAmount) * 100, 1) : 0.0,
+                'intensity' => $intensity,
+            ];
+        }, $regions);
+
+        return [
+            'total_regions' => count($formatted),
+            'top_region' => $formatted[0] ?? null,
+            'regions' => $formatted,
+        ];
+    }
+
+    public function getSpendingForecastReport(int $months = 6): array
+    {
+        $months = max(3, min($months, 12));
+        $history = $this->getHistoricalTrendReport($months);
+        $amounts = array_column($history, 'claimed_amount');
+        $counts = array_column($history, 'claim_count');
+
+        $predictedAmount = $this->forecastNextValue($amounts);
+        $predictedCount = (int) round($this->forecastNextValue($counts));
+
+        $activeMonths = array_values(array_filter($amounts, fn ($v) => $v > 0));
+        $baseline = !empty($activeMonths) ? end($activeMonths) : 0.0;
+        $deltaPercent = $baseline > 0 ? round((($predictedAmount - $baseline) / $baseline) * 100, 1) : 0.0;
+
+        $trendDirection = 'STABLE';
+        if ($deltaPercent >= 5.0) {
+            $trendDirection = 'UP';
+        } elseif ($deltaPercent <= -5.0) {
+            $trendDirection = 'DOWN';
+        }
+
+        // Category projection based on current active distribution
+        $byType = $this->getClaimByTypeReport();
+        $categoryForecast = array_map(fn ($item) => [
+            'type' => $item['type'],
+            'label' => $item['label'],
+            'share_percent' => $item['percentage'],
+            'predicted_amount' => round($predictedAmount * ($item['percentage'] / 100), 2),
+        ], $byType);
+
+        return [
+            'next_period' => Carbon::now()->addMonth()->translatedFormat('M Y'),
+            'predicted_amount' => round($predictedAmount, 2),
+            'predicted_claim_count' => max(0, $predictedCount),
+            'baseline_amount' => round((float) $baseline, 2),
+            'delta_percent' => $deltaPercent,
+            'trend_direction' => $trendDirection,
+            'active_months_count' => count($activeMonths),
+            'method' => 'Blended OLS Linear Regression + 3-Month Moving Average',
+            'history' => $history,
+            'by_category' => $categoryForecast,
+        ];
+    }
+
+    public function getPredictiveAnalyticsReport(int $months = 6): array
+    {
+        return [
+            'heatmap' => $this->getRegionalHeatmapReport(),
+            'forecast' => $this->getSpendingForecastReport($months),
+            'sla' => $this->getSlaReport(),
+        ];
+    }
+
+    protected function forecastNextValue(array $series): float
+    {
+        $n = count($series);
+        if ($n === 0) {
+            return 0.0;
+        }
+
+        // OLS linear trend across time indices 0..n-1
+        $sumX = 0.0;
+        $sumY = 0.0;
+        $sumXY = 0.0;
+        $sumX2 = 0.0;
+        foreach ($series as $i => $val) {
+            $y = (float) $val;
+            $sumX += $i;
+            $sumY += $y;
+            $sumXY += $i * $y;
+            $sumX2 += $i * $i;
+        }
+
+        $denom = ($n * $sumX2) - ($sumX * $sumX);
+        $slope = $denom != 0.0 ? (($n * $sumXY) - ($sumX * $sumY)) / $denom : 0.0;
+        $intercept = ($sumY - ($slope * $sumX)) / $n;
+        $linearNext = max(0.0, $intercept + ($slope * $n));
+
+        $recent = array_slice($series, -min(3, $n));
+        $recentAvg = count($recent) > 0 ? array_sum($recent) / count($recent) : 0.0;
+
+        // Dampen noisy spikes by blending 60% linear trend + 40% recent 3-month average
+        return max(0.0, (0.6 * $linearNext) + (0.4 * $recentAvg));
     }
 
     protected function calculatePercentile(array $data, int $percentile): float

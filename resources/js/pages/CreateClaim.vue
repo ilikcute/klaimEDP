@@ -23,17 +23,71 @@
             <div class="hidden sm:flex items-center gap-2">
                 <span
                     v-if="canEditLastOdometer"
-                    class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs"
                 >
-                    <span aria-hidden="true">🔓</span> Mode Admin (KM Dapat Disesuaikan)
+                    Mode Admin (KM Dapat Disesuaikan)
                 </span>
                 <span
                     v-else-if="form.claim_type === 'BBM'"
-                    class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs"
                 >
-                    <span aria-hidden="true">🔒</span> KM Awal Terkunci Otomatis
+                    KM Awal Terkunci Otomatis
                 </span>
             </div>
+        </div>
+
+        <!-- Offline Draft Recovery & Status Banner -->
+        <div
+            v-if="pendingOfflineDraft"
+            role="status"
+            class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+            <div>
+                <p class="font-bold">Draf klaim offline tersimpan di perangkat ini</p>
+                <p class="text-[11px] text-indigo-800 mt-0.5">
+                    Terakhir disimpan {{ formatSavedTime(pendingOfflineDraft.saved_at) }} ({{ pendingOfflineDraft.form?.claim_type || 'BBM' }}, {{ pendingOfflineDraft.receipts?.length || 0 }} nota).
+                </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    @click="restoreOfflineDraft"
+                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer"
+                >
+                    Pulihkan Draf
+                </button>
+                <button
+                    type="button"
+                    @click="discardOfflineDraft"
+                    class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 text-indigo-800 hover:bg-indigo-100 font-bold text-xs cursor-pointer"
+                >
+                    Hapus
+                </button>
+            </div>
+        </div>
+
+        <div
+            v-if="!isOnline || offlineSavedNotice"
+            role="status"
+            class="p-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2"
+            :class="!isOnline ? 'bg-amber-50 border-amber-200 text-amber-950' : 'bg-emerald-50 border-emerald-200 text-emerald-900'"
+        >
+            <span>
+                <template v-if="!isOnline">
+                    Koneksi sedang offline. Perubahan form &amp; foto nota otomatis tersimpan ke perangkat.
+                </template>
+                <template v-else>
+                    {{ offlineSavedNotice }}
+                </template>
+            </span>
+            <button
+                v-if="!isOnline"
+                type="button"
+                @click="persistOfflineDraft(true)"
+                class="px-3 py-1 rounded-lg bg-amber-900 text-white font-bold text-[11px] cursor-pointer"
+            >
+                Simpan Draf Offline
+            </button>
         </div>
 
         <!-- Inline Error Summary Banner -->
@@ -77,14 +131,13 @@
                                 type="button"
                                 :aria-pressed="form.claim_type === 'BBM'"
                                 @click="form.claim_type = 'BBM'"
-                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'BBM'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span aria-hidden="true" class="text-base sm:text-sm">⛽</span>
                                 <span>BBM</span>
                             </button>
 
@@ -93,14 +146,13 @@
                                 type="button"
                                 :aria-pressed="form.claim_type === 'TOL'"
                                 @click="form.claim_type = 'TOL'"
-                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'TOL'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span aria-hidden="true" class="text-base sm:text-sm">🛣️</span>
                                 <span>Tol &amp; Parkir</span>
                             </button>
 
@@ -109,14 +161,13 @@
                                 type="button"
                                 :aria-pressed="form.claim_type === 'HEALTH'"
                                 @click="form.claim_type = 'HEALTH'"
-                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 cursor-pointer border text-center"
+                                class="min-h-[44px] px-3 sm:px-4 py-2.5 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer border text-center"
                                 :class="
                                     form.claim_type === 'HEALTH'
                                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm ring-2 ring-indigo-200'
                                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                                 "
                             >
-                                <span aria-hidden="true" class="text-base sm:text-sm">🏥</span>
                                 <span>Kesehatan</span>
                             </button>
                         </div>
@@ -164,25 +215,20 @@
                     class="bg-white rounded-3xl p-4 sm:p-7 border border-indigo-100 shadow-xs space-y-4 relative overflow-hidden"
                 >
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-indigo-50">
-                        <div class="flex items-center gap-2">
-                            <span aria-hidden="true" class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold shrink-0">
-                                ⛽
-                            </span>
-                            <div>
-                                <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider">
-                                    2. Kendaraan &amp; Spedometer BBM
-                                </h2>
-                                <p class="text-[11px] text-slate-600">
-                                    Isi spedometer pada nota dan liter BBM sesuai struk SPBU.
-                                </p>
-                            </div>
+                        <div>
+                            <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider">
+                                2. Kendaraan &amp; Spedometer BBM
+                            </h2>
+                            <p class="text-[11px] text-slate-600">
+                                Isi spedometer pada nota dan liter BBM sesuai struk SPBU.
+                            </p>
                         </div>
 
                         <span
                             v-if="!canEditLastOdometer && form.last_odometer_km !== null"
                             class="inline-flex items-center gap-1.5 text-[11px] text-slate-700 bg-slate-100 font-bold px-2.5 py-1 rounded-full border border-slate-200 self-start sm:self-auto font-mono"
                         >
-                            <span aria-hidden="true">🔒</span> KM Awal: {{ formatNumber(form.last_odometer_km) }} KM
+                            KM Awal: {{ formatNumber(form.last_odometer_km) }} KM
                         </span>
                     </div>
 
@@ -343,7 +389,7 @@
                             class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase"
                             :class="isRatioCompliant ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-950'"
                         >
-                            {{ isRatioCompliant ? '✓ Sesuai Standar' : '⚠️ Di Bawah Standar' }}
+                            {{ isRatioCompliant ? '✓ Sesuai Standar' : 'Di Bawah Standar' }}
                         </span>
                     </div>
 
@@ -351,12 +397,9 @@
                     <div
                         v-if="form.current_odometer_km != null && form.last_odometer_km != null && form.current_odometer_km < form.last_odometer_km"
                         role="alert"
-                        class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2"
+                        class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs"
                     >
-                        <span aria-hidden="true" class="text-base">⚠️</span>
-                        <span>
-                            KM Nota Sekarang (<strong>{{ form.current_odometer_km }}</strong>) lebih kecil dari KM Terakhir (<strong>{{ form.last_odometer_km }}</strong>). Periksa angka spedometer pada nota.
-                        </span>
+                        KM Nota Sekarang (<strong>{{ form.current_odometer_km }}</strong>) lebih kecil dari KM Terakhir (<strong>{{ form.last_odometer_km }}</strong>). Periksa angka spedometer pada nota.
                     </div>
                 </div>
 
@@ -364,8 +407,8 @@
                 <div id="receipts-section" class="scroll-mt-24 bg-white rounded-3xl p-4 sm:p-7 border border-slate-200/80 shadow-xs space-y-4">
                     <div class="flex items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                                <span aria-hidden="true">🧾</span> {{ form.claim_type === 'BBM' ? '3.' : '2.' }} Bukti Nota &amp; Foto Struk
+                            <h2 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider">
+                                {{ form.claim_type === 'BBM' ? '3.' : '2.' }} Bukti Nota &amp; Foto Struk
                             </h2>
                             <p class="text-[11px] text-slate-600 mt-0.5">
                                 Foto nota langsung dari kamera HP, lalu lengkapi toko dan nominal.
@@ -417,10 +460,8 @@
 
                             <!-- Camera-First: Lampirkan Foto Nota Langsung -->
                             <div>
-                                <p class="text-[11px] font-bold text-slate-700 mb-2 flex items-center justify-between">
-                                    <span class="flex items-center gap-1.5">
-                                        <span aria-hidden="true">📸</span> Foto Struk / Lampiran (GPS Otomatis)
-                                    </span>
+                                <p class="text-[11px] font-bold text-slate-700 mb-2">
+                                    Foto Struk / Lampiran (GPS Otomatis)
                                 </p>
 
                                 <!-- Preview muncul instan begitu file dipilih -->
@@ -440,7 +481,7 @@
                                                 v-else
                                                 class="w-14 h-14 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-xs shrink-0"
                                             >
-                                                📄 PDF
+                                                PDF
                                             </div>
                                             <div class="min-w-0">
                                                 <p class="text-xs font-bold text-slate-800 truncate">
@@ -453,13 +494,33 @@
                                             </div>
                                         </div>
 
-                                        <button
-                                            type="button"
-                                            @click="removeReceiptFile(index)"
-                                            class="min-h-[38px] px-3 py-1.5 rounded-lg text-rose-700 bg-rose-50 hover:bg-rose-100 text-xs font-bold transition shrink-0 cursor-pointer"
-                                        >
-                                            Ganti
-                                        </button>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                v-if="r.previewUrl"
+                                                type="button"
+                                                :disabled="r.ocrLoading"
+                                                @click="runReceiptOcr(index)"
+                                                class="min-h-[38px] px-3 py-1.5 rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                                            >
+                                                {{ r.ocrLoading ? `OCR ${r.ocrProgress}%` : 'Pindai OCR' }}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="removeReceiptFile(index)"
+                                                class="min-h-[38px] px-3 py-1.5 rounded-lg text-rose-700 bg-rose-50 hover:bg-rose-100 text-xs font-bold transition cursor-pointer"
+                                            >
+                                                Ganti
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <!-- OCR Extraction Status -->
+                                    <div
+                                        v-if="r.ocrMessage"
+                                        class="p-2 rounded-lg text-[10px] font-medium border"
+                                        :class="r.ocrError ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-indigo-50 text-indigo-900 border-indigo-200'"
+                                    >
+                                        {{ r.ocrMessage }}
                                     </div>
 
                                     <!-- GPS & Time Stamp Info Bar -->
@@ -467,7 +528,6 @@
                                         v-if="r.gpsLoading"
                                         class="p-2 rounded-lg bg-amber-50 text-amber-800 text-[10px] font-medium flex items-center gap-1.5 motion-safe:animate-pulse"
                                     >
-                                        <span aria-hidden="true">⏳</span>
                                         <span>Mendeteksi koordinat GPS lokasi HP untuk stempel bukti SPBU...</span>
                                     </div>
                                     <div
@@ -475,7 +535,6 @@
                                         class="p-2 rounded-lg bg-emerald-50 text-emerald-900 text-[10px] flex items-center justify-between flex-wrap gap-1 font-mono border border-emerald-100"
                                     >
                                         <span class="font-bold flex items-center gap-1">
-                                            <span aria-hidden="true">📍</span>
                                             <span>GPS SPBU: {{ Number(r.gpsData.latitude).toFixed(6) }}, {{ Number(r.gpsData.longitude).toFixed(6) }}</span>
                                             <span v-if="r.gpsData.accuracy" class="text-slate-600 font-normal">
                                                 (±{{ Math.round(r.gpsData.accuracy) }}m)
@@ -489,7 +548,6 @@
                                         v-else-if="r.gpsData"
                                         class="p-2 rounded-lg bg-slate-100 text-slate-600 text-[10px] flex items-center gap-1 font-mono"
                                     >
-                                        <span aria-hidden="true">⏰</span>
                                         <span>Stempel waktu tercatat pada foto • GPS tidak aktif di peramban</span>
                                     </div>
                                 </div>
@@ -593,22 +651,13 @@
                         :class="isRatioCompliant ? 'border-emerald-200' : 'border-amber-300'"
                     >
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span
-                                    aria-hidden="true"
-                                    class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold"
-                                    :class="isRatioCompliant ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
-                                >
-                                    ⚡
-                                </span>
-                                <div>
-                                    <h2 class="text-xs font-black uppercase tracking-wider text-slate-800">
-                                        Analisa Rasio BBM
-                                    </h2>
-                                    <p class="text-[10px] text-slate-600">
-                                        Kalkulasi Real-Time
-                                    </p>
-                                </div>
+                            <div>
+                                <h2 class="text-xs font-black uppercase tracking-wider text-slate-800">
+                                    Analisa Rasio BBM
+                                </h2>
+                                <p class="text-[10px] text-slate-600">
+                                    Kalkulasi Real-Time
+                                </p>
                             </div>
 
                             <span
@@ -620,7 +669,7 @@
                                 "
                             >
                                 <span v-if="isRatioCompliant">✓ Sesuai</span>
-                                <span v-else>⚠️ Dibawah Standar</span>
+                                <span v-else>Di Bawah Standar</span>
                             </span>
                         </div>
 
@@ -650,14 +699,13 @@
                         </div>
 
                         <div
-                            class="text-xs p-3 rounded-xl flex items-start gap-2.5 leading-relaxed"
+                            class="text-xs p-3 rounded-xl leading-relaxed"
                             :class="
                                 isRatioCompliant
                                     ? 'bg-emerald-50/80 text-emerald-900 border border-emerald-100'
                                     : 'bg-amber-50/90 text-amber-900 border border-amber-200'
                             "
                         >
-                            <span aria-hidden="true" class="text-sm shrink-0">{{ isRatioCompliant ? '✨' : '⚠️' }}</span>
                             <div class="text-[11px]">
                                 <span v-if="computedKmLiter <= 0">
                                     Masukkan KM Nota dan Liter Bensin untuk melihat hasil rasio efisiensi.
@@ -795,6 +843,8 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import api from "../api/client";
+import { computeFileSha256, scanReceiptImage } from "../utils/receiptOcr";
+import { clearOfflineDraft, loadOfflineDraft, saveOfflineDraft } from "../utils/offlineDrafts";
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -805,6 +855,10 @@ const bbmStandards = ref([]);
 const vehiclesLoadError = ref("");
 const formErrors = ref([]);
 const fieldErrors = reactive({});
+const isOnline = ref(typeof navigator !== "undefined" ? navigator.onLine : true);
+const pendingOfflineDraft = ref(null);
+const offlineSavedNotice = ref("");
+let draftSaveTimer = null;
 
 // Role-based privilege: KM Terakhir is strictly LOCKED unless user is ADMIN
 const canEditLastOdometer = computed(() => {
@@ -838,9 +892,15 @@ const receipts = ref([
         amount: null,
         transaction_date: new Date().toISOString().split("T")[0],
         file: null,
+        originalFile: null,
+        originalChecksum: null,
         previewUrl: null,
         gpsData: null,
         gpsLoading: false,
+        ocrLoading: false,
+        ocrProgress: 0,
+        ocrMessage: "",
+        ocrError: false,
     },
 ]);
 
@@ -922,9 +982,15 @@ function addEmptyReceipt() {
         amount: null,
         transaction_date: form.claim_date,
         file: null,
+        originalFile: null,
+        originalChecksum: null,
         previewUrl: null,
         gpsData: null,
         gpsLoading: false,
+        ocrLoading: false,
+        ocrProgress: 0,
+        ocrMessage: "",
+        ocrError: false,
     });
 }
 
@@ -1047,8 +1113,18 @@ async function handleReceiptFileChange(index, event) {
 
     // Show preview immediately so GPS latency never leaves mobile users staring at an empty dropbox
     item.file = file;
+    item.originalFile = file;
+    item.originalChecksum = null;
     item.previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
     item.gpsData = null;
+    item.ocrMessage = "";
+    item.ocrError = false;
+
+    computeFileSha256(file).then((hash) => {
+        if (item.originalFile === file) {
+            item.originalChecksum = hash;
+        }
+    });
 
     const nowIso = new Date().toISOString();
 
@@ -1083,6 +1159,52 @@ async function handleReceiptFileChange(index, event) {
     }
 }
 
+async function runReceiptOcr(index) {
+    const item = receipts.value[index];
+    const sourceFile = item?.originalFile || item?.file;
+    if (!item || !sourceFile || !sourceFile.type.startsWith("image/")) return;
+
+    item.ocrLoading = true;
+    item.ocrProgress = 0;
+    item.ocrMessage = "";
+    item.ocrError = false;
+
+    try {
+        const result = await scanReceiptImage(sourceFile, form.claim_type, (pct) => {
+            item.ocrProgress = pct;
+        });
+
+        const filled = [];
+        if (result.merchant && !item.merchant) {
+            item.merchant = result.merchant;
+            filled.push(`Toko: ${result.merchant}`);
+        }
+        if (result.amount && !item.amount) {
+            item.amount = result.amount;
+            filled.push(`Rp ${formatNumber(result.amount)}`);
+        }
+        if (result.transaction_date) {
+            item.transaction_date = result.transaction_date;
+            filled.push(`Tgl: ${result.transaction_date}`);
+        }
+        if (form.claim_type === "BBM" && result.fuel_liter && !form.fuel_liter) {
+            form.fuel_liter = result.fuel_liter;
+            filled.push(`${result.fuel_liter} L`);
+        }
+
+        if (filled.length > 0) {
+            item.ocrMessage = `OCR selesai (akurasi ${result.confidence}%): ${filled.join(" • ")}. Periksa kembali sebelum mengajukan.`;
+        } else {
+            item.ocrMessage = `OCR selesai (akurasi ${result.confidence}%), tetapi field belum terdeteksi otomatis. Silakan lengkapi manual.`;
+        }
+    } catch {
+        item.ocrError = true;
+        item.ocrMessage = "Gagal memindai teks struk. Pastikan koneksi tersedia saat muat pertama atau isi manual.";
+    } finally {
+        item.ocrLoading = false;
+    }
+}
+
 function removeReceiptFile(index) {
     const item = receipts.value[index];
     if (!item) return;
@@ -1090,9 +1212,13 @@ function removeReceiptFile(index) {
         URL.revokeObjectURL(item.previewUrl);
     }
     item.file = null;
+    item.originalFile = null;
+    item.originalChecksum = null;
     item.previewUrl = null;
     item.gpsData = null;
     item.gpsLoading = false;
+    item.ocrMessage = "";
+    item.ocrError = false;
 }
 
 function formatFileSize(bytes) {
@@ -1190,6 +1316,11 @@ function validateForm() {
 }
 
 async function submitClaim(directSubmit = true) {
+    if (!isOnline.value) {
+        await persistOfflineDraft(true);
+        setErrors(["Sedang offline. Draf klaim dan lampiran telah diamankan di perangkat. Kirim kembali saat koneksi pulih."], null);
+        return;
+    }
     if (!validateForm()) return;
 
     submitting.value = true;
@@ -1231,6 +1362,9 @@ async function submitClaim(directSubmit = true) {
                 formData.append("file", r.file);
                 formData.append("document_type", "RECEIPT");
                 formData.append("claim_receipt_id", createdReceipt.id);
+                if (r.originalChecksum) {
+                    formData.append("original_checksum_sha256", r.originalChecksum);
+                }
                 if (r.gpsData?.latitude && r.gpsData?.longitude) {
                     formData.append("latitude", r.gpsData.latitude);
                     formData.append("longitude", r.gpsData.longitude);
@@ -1255,6 +1389,7 @@ async function submitClaim(directSubmit = true) {
         }
 
         finalized = true;
+        await clearOfflineDraft().catch(() => {});
         router.push(`/claims/${createdClaim.id}`);
     } catch (err) {
         if (createdClaimId && !finalized) {
@@ -1303,11 +1438,115 @@ async function loadInitialData() {
     }
 }
 
-onMounted(() => {
-    loadInitialData();
+function formatSavedTime(iso) {
+    if (!iso) return "";
+    return new Date(iso).toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
+async function persistOfflineDraft(showNotice = false) {
+    const hasContent = Boolean(form.description?.trim() || form.fuel_liter || form.current_odometer_km || receipts.value.some((r) => r.merchant || r.amount || r.file));
+    if (!hasContent) return;
+    try {
+        await saveOfflineDraft({
+            form: { ...form },
+            receipts: receipts.value.map((r) => ({
+                merchant: r.merchant,
+                amount: r.amount,
+                transaction_date: r.transaction_date,
+                file: r.file || null,
+                fileName: r.file?.name || null,
+                fileType: r.file?.type || null,
+                originalChecksum: r.originalChecksum || null,
+                gpsData: r.gpsData ? { ...r.gpsData } : null,
+            })),
+        });
+        if (showNotice) {
+            offlineSavedNotice.value = "Draf klaim & foto tersimpan lokal di perangkat.";
+        }
+    } catch {
+        // IndexedDB blocked or full
+    }
+}
+
+function scheduleOfflineSave() {
+    if (draftSaveTimer) window.clearTimeout(draftSaveTimer);
+    draftSaveTimer = window.setTimeout(() => persistOfflineDraft(false), 900);
+}
+
+watch([form, receipts], scheduleOfflineSave, { deep: true });
+
+function restoreOfflineDraft() {
+    const draft = pendingOfflineDraft.value;
+    if (!draft) return;
+    if (draft.form) {
+        Object.assign(form, draft.form);
+    }
+    if (Array.isArray(draft.receipts) && draft.receipts.length > 0) {
+        receipts.value.forEach((r) => {
+            if (r.previewUrl) URL.revokeObjectURL(r.previewUrl);
+        });
+        receipts.value = draft.receipts.map((r) => {
+            const restoredFile = r.file instanceof Blob
+                ? new File([r.file], r.fileName || "nota.jpg", { type: r.fileType || r.file.type || "image/jpeg" })
+                : null;
+            return {
+                merchant: r.merchant || "",
+                amount: r.amount ?? null,
+                transaction_date: r.transaction_date || form.claim_date,
+                file: restoredFile,
+                originalFile: restoredFile,
+                originalChecksum: r.originalChecksum || null,
+                previewUrl: restoredFile && restoredFile.type.startsWith("image/") ? URL.createObjectURL(restoredFile) : null,
+                gpsData: r.gpsData || null,
+                gpsLoading: false,
+                ocrLoading: false,
+                ocrProgress: 0,
+                ocrMessage: "",
+                ocrError: false,
+            };
+        });
+    }
+    pendingOfflineDraft.value = null;
+    offlineSavedNotice.value = "Draf offline berhasil dipulihkan.";
+}
+
+async function discardOfflineDraft() {
+    await clearOfflineDraft().catch(() => {});
+    pendingOfflineDraft.value = null;
+}
+
+function handleConnectivityChange() {
+    isOnline.value = navigator.onLine;
+    if (isOnline.value && vehicles.value.length === 0) {
+        loadInitialData();
+    }
+}
+
+onMounted(async () => {
+    window.addEventListener("online", handleConnectivityChange);
+    window.addEventListener("offline", handleConnectivityChange);
+    try {
+        const draft = await loadOfflineDraft();
+        if (draft) {
+            pendingOfflineDraft.value = draft;
+        }
+    } catch {
+        // ignore
+    }
+    if (isOnline.value) {
+        loadInitialData();
+    }
 });
 
 onUnmounted(() => {
+    window.removeEventListener("online", handleConnectivityChange);
+    window.removeEventListener("offline", handleConnectivityChange);
+    if (draftSaveTimer) window.clearTimeout(draftSaveTimer);
     receipts.value.forEach((r) => {
         if (r.previewUrl) URL.revokeObjectURL(r.previewUrl);
     });

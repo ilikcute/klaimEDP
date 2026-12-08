@@ -24,7 +24,6 @@
           class="min-h-[44px] sm:min-h-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-xs transition whitespace-nowrap"
           title="Lihat matriks hak akses default role"
         >
-          <span aria-hidden="true">🛡️</span>
           <span>Matriks Default Role</span>
         </router-link>
 
@@ -38,6 +37,15 @@
           <span>Tambah Pengguna Baru</span>
         </router-link>
       </div>
+    </div>
+
+    <div
+      v-if="errorMessage"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
+    >
+      <span>{{ errorMessage }}</span>
+      <button type="button" @click="errorMessage = ''" aria-label="Tutup pesan error" class="p-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer">✕</button>
     </div>
 
     <!-- Quick Stats Cards -->
@@ -164,10 +172,9 @@
 
               <!-- Wilayah -->
               <td class="p-4">
-                <div class="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                  <span aria-hidden="true" class="text-indigo-500">📍</span>
-                  <span>{{ user.wilayah || '-' }}</span>
-                </div>
+                <span class="text-xs text-slate-700 font-medium">
+                  {{ user.wilayah || '-' }}
+                </span>
               </td>
 
               <!-- Role Utama -->
@@ -307,7 +314,7 @@
 
         <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
           <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-medium">
-            <span aria-hidden="true">📍</span> {{ user.wilayah || '-' }}
+            {{ user.wilayah || '-' }}
           </span>
           <span
             v-for="r in user.roles"
@@ -383,6 +390,7 @@ import api from '../../api/client';
 
 const route = useRoute();
 const isLoading = ref(false);
+const errorMessage = ref('');
 const users = ref([]);
 const roles = ref([]);
 const searchQuery = ref('');
@@ -391,6 +399,7 @@ const statusFilter = ref('');
 
 async function fetchData() {
   isLoading.value = true;
+  errorMessage.value = '';
   try {
     const [resUsers, resRoles] = await Promise.all([
       api.get('/users'),
@@ -398,8 +407,8 @@ async function fetchData() {
     ]);
     users.value = resUsers.data.data;
     roles.value = resRoles.data.data;
-  } catch (e) {
-    console.error('Failed to load users:', e);
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Gagal memuat daftar pengguna.';
   } finally {
     isLoading.value = false;
   }
@@ -448,13 +457,13 @@ function getRoleBadgeClass(roleName) {
 }
 
 async function confirmDelete(user) {
-  if (confirm(`Apakah Anda yakin ingin menonaktifkan/menghapus pengguna "${user.name}" (${user.email})?`)) {
-    try {
-      await api.delete(`/users/${user.id}`);
-      await fetchData();
-    } catch (e) {
-      alert(e.response?.data?.message || 'Gagal menghapus pengguna.');
-    }
+  if (!confirm(`Apakah Anda yakin ingin menonaktifkan/menghapus pengguna "${user.name}" (${user.email})?`)) return;
+  errorMessage.value = '';
+  try {
+    await api.delete(`/users/${user.id}`);
+    await fetchData();
+  } catch (e) {
+    errorMessage.value = e.response?.data?.message || 'Gagal menghapus pengguna.';
   }
 }
 

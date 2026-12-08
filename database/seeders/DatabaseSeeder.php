@@ -10,6 +10,7 @@ use App\Models\HealthPolicy;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SlaPolicy;
+use App\Models\SpbuLocation;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\WorkflowDefinition;
@@ -322,6 +323,21 @@ class DatabaseSeeder extends Seeder
                     'is_active' => true,
                 ]
             );
+        }
+
+        // 10. SPBU LOCATIONS (Registered Pertamina stations for GPS cross-check)
+        $spbuData = [
+            ['code' => '44.551.01', 'name' => 'SPBU Pertamina 44.551.01 Bantul', 'wilayah' => 'Bantul', 'address' => 'Jl. Parangtritis KM 7, Bantul', 'latitude' => -7.856200, 'longitude' => 110.354900, 'radius_meters' => 500],
+            ['code' => '44.552.04', 'name' => 'SPBU Pertamina 44.552.04 Yogya Kota', 'wilayah' => 'Yogya Kota', 'address' => 'Jl. Laksda Adisucipto, Yogyakarta', 'latitude' => -7.782900, 'longitude' => 110.391100, 'radius_meters' => 500],
+            ['code' => '44.561.02', 'name' => 'SPBU Pertamina 44.561.02 Magelang', 'wilayah' => 'Magelang', 'address' => 'Jl. Soekarno Hatta, Magelang', 'latitude' => -7.479700, 'longitude' => 110.217700, 'radius_meters' => 500],
+            ['code' => '44.531.05', 'name' => 'SPBU Pertamina 44.531.05 Purwokerto', 'wilayah' => 'Purwokerto', 'address' => 'Jl. Jenderal Sudirman, Purwokerto', 'latitude' => -7.424300, 'longitude' => 109.239600, 'radius_meters' => 500],
+            ['code' => '44.532.03', 'name' => 'SPBU Pertamina 44.532.03 Cilacap', 'wilayah' => 'Cilacap', 'address' => 'Jl. Gatot Subroto, Cilacap', 'latitude' => -7.716500, 'longitude' => 109.015900, 'radius_meters' => 500],
+            ['code' => '44.563.01', 'name' => 'SPBU Pertamina 44.563.01 Wonosobo', 'wilayah' => 'Wonosobo', 'address' => 'Jl. Dieng KM 2, Wonosobo', 'latitude' => -7.361400, 'longitude' => 109.900600, 'radius_meters' => 500],
+            ['code' => '44.541.02', 'name' => 'SPBU Pertamina 44.541.02 Purworejo', 'wilayah' => 'Purworejo', 'address' => 'Jl. Jenderal Ahmad Yani, Purworejo', 'latitude' => -7.712800, 'longitude' => 110.008600, 'radius_meters' => 500],
+        ];
+
+        foreach ($spbuData as $spbu) {
+            SpbuLocation::updateOrCreate(['code' => $spbu['code']], array_merge($spbu, ['is_active' => true]));
         }
     }
 }

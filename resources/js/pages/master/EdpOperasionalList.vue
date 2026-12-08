@@ -28,6 +28,15 @@
       </button>
     </div>
 
+    <div
+      v-if="pageError"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
+    >
+      <span>{{ pageError }}</span>
+      <button type="button" @click="pageError = ''" aria-label="Tutup pesan error" class="p-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer">✕</button>
+    </div>
+
     <!-- Search & Filter Controls -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
       <div class="relative w-full sm:w-80">
@@ -124,7 +133,7 @@
                     :key="v.id"
                     class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium"
                   >
-                    <span aria-hidden="true">{{ v.vehicle_type === 'MOTOR' ? '🛵' : '🚗' }}</span>
+                    <span class="font-mono text-[10px] font-bold uppercase text-amber-800">{{ v.vehicle_type === 'MOTOR' ? 'Motor' : 'Mobil' }}</span>
                     <strong>{{ v.name }}</strong>
                     <span class="font-mono text-slate-600">({{ v.plate_number }})</span>
                   </div>
@@ -210,8 +219,7 @@
               :key="v.id"
               class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium"
             >
-              <span aria-hidden="true">{{ v.vehicle_type === 'MOTOR' ? '🛵' : '🚗' }}</span>
-              <span>{{ v.name }} ({{ v.plate_number }})</span>
+              <span>{{ v.vehicle_type === 'MOTOR' ? 'Motor' : 'Mobil' }} • {{ v.name }} ({{ v.plate_number }})</span>
             </span>
           </template>
           <span v-else class="text-slate-600 italic text-[11px]">Kendaraan: Belum ditugaskan</span>
@@ -268,6 +276,9 @@
         </div>
 
         <form @submit.prevent="saveUser" class="space-y-3 text-xs">
+          <div v-if="modalError" role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
+            {{ modalError }}
+          </div>
           <div>
             <label for="edp-name" class="block font-bold text-slate-700 mb-1">Nama Lengkap *</label>
             <input
@@ -333,7 +344,7 @@
                 :key="v.id"
                 :value="v.id"
               >
-                {{ v.vehicle_type === 'MOTOR' ? '🛵' : '🚗' }} {{ v.name }} ({{ v.plate_number }})
+                [{{ v.vehicle_type === 'MOTOR' ? 'Motor' : 'Mobil' }}] {{ v.name }} ({{ v.plate_number }})
               </option>
             </select>
             <p class="text-[10px] text-slate-600 mt-1">
@@ -379,6 +390,8 @@ import api from '../../api/client';
 
 const isLoading = ref(true);
 const isSaving = ref(false);
+const pageError = ref('');
+const modalError = ref('');
 const users = ref([]);
 const vehicles = ref([]);
 const searchQuery = ref('');
@@ -431,6 +444,7 @@ const availableVehicles = computed(() => {
 
 async function fetchData() {
   isLoading.value = true;
+  pageError.value = '';
   try {
     const [userRes, vehicleRes] = await Promise.all([
       api.get('/master/edp-operasional'),
@@ -438,8 +452,8 @@ async function fetchData() {
     ]);
     users.value = userRes.data.data || [];
     vehicles.value = vehicleRes.data.data || [];
-  } catch (e) {
-    // handled
+  } catch (err) {
+    pageError.value = err.response?.data?.message || 'Gagal memuat data petugas EDP.';
   } finally {
     isLoading.value = false;
   }
@@ -447,6 +461,7 @@ async function fetchData() {
 
 function openCreateModal() {
   lastFocusedElement = document.activeElement;
+  modalError.value = '';
   isEditing.value = false;
   editingUserId.value = null;
   modalForm.name = '';
@@ -461,6 +476,7 @@ function openCreateModal() {
 
 function openEditModal(user) {
   lastFocusedElement = document.activeElement;
+  modalError.value = '';
   isEditing.value = true;
   editingUserId.value = user.id;
   modalForm.name = user.name;
@@ -477,6 +493,7 @@ function openEditModal(user) {
 
 async function saveUser() {
   isSaving.value = true;
+  modalError.value = '';
   try {
     const payload = { ...modalForm };
     if (isEditing.value && (!payload.password || payload.password.trim() === '')) {
@@ -491,20 +508,20 @@ async function saveUser() {
     closeModal();
     await fetchData();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal menyimpan data petugas.');
+    modalError.value = err.response?.data?.message || 'Gagal menyimpan data petugas.';
   } finally {
     isSaving.value = false;
   }
 }
 
 async function confirmDelete(user) {
-  if (confirm(`Yakin ingin menghapus / menonaktifkan petugas ${user.name}?`)) {
-    try {
-      await api.delete(`/master/edp-operasional/${user.id}`);
-      await fetchData();
-    } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menghapus petugas.');
-    }
+  if (!confirm(`Yakin ingin menghapus / menonaktifkan petugas ${user.name}?`)) return;
+  pageError.value = '';
+  try {
+    await api.delete(`/master/edp-operasional/${user.id}`);
+    await fetchData();
+  } catch (err) {
+    pageError.value = err.response?.data?.message || 'Gagal menghapus petugas.';
   }
 }
 

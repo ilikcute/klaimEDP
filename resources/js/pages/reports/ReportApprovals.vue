@@ -32,7 +32,7 @@
     </div>
 
     <!-- Management Quorum Banner -->
-    <div class="p-4 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl text-white shadow-xl space-y-2">
+    <div class="p-4 sm:p-6 bg-slate-900 rounded-2xl text-white border border-slate-800 space-y-2">
       <div class="inline-flex px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-indigo-200">
         Kebijakan Kuorum: {{ approvalData.rule || 'ANY_OF (DBM OR BM)' }}
       </div>

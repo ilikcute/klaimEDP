@@ -1,24 +1,24 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+  <div class="min-h-screen flex items-center justify-center p-4 bg-slate-900">
     <div class="max-w-md w-full">
       <!-- Brand Card -->
       <div class="text-center mb-8">
-        <div class="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 items-center justify-center text-white text-2xl font-black shadow-xl shadow-indigo-500/30 mb-3" aria-hidden="true">
+        <div class="inline-flex w-12 h-12 rounded-xl bg-indigo-600 items-center justify-center text-white text-xl font-bold shadow-xs mb-3" aria-hidden="true">
           K
         </div>
-        <h1 class="text-2xl font-extrabold text-white tracking-tight">
+        <h1 class="text-2xl font-bold text-white tracking-tight">
           KlaimEDP
         </h1>
         <p class="text-xs text-slate-300 mt-1 font-medium">
           Sistem Rekap, Tracking & Analisa Klaim / Reimbursement EDP
         </p>
-        <p class="text-[11px] text-slate-300 font-semibold uppercase tracking-wider mt-0.5">
+        <p class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
           PT. INDOMARCO PRISMATAMA
         </p>
       </div>
 
       <!-- Login Form Card -->
-      <div class="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-8 shadow-2xl border border-white/20 space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-8 shadow-lg border border-slate-200/80 space-y-6">
         <div>
           <h2 class="text-lg font-bold text-slate-800 tracking-tight">
             Masuk ke Sistem
@@ -59,15 +59,14 @@
             />
           </div>
 
-          <div v-if="errorMessage" role="alert" class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2">
-            <span aria-hidden="true">⚠️</span>
-            <span>{{ errorMessage }}</span>
+          <div v-if="errorMessage" role="alert" class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+            {{ errorMessage }}
           </div>
 
           <button
             type="submit"
             :disabled="loading"
-            class="w-full min-h-[48px] py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+            class="w-full min-h-[48px] py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
           >
             <svg v-if="loading" aria-hidden="true" class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

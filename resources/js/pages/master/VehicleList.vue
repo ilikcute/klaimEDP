@@ -28,6 +28,15 @@
       </button>
     </div>
 
+    <div
+      v-if="pageError"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
+    >
+      <span>{{ pageError }}</span>
+      <button type="button" @click="pageError = ''" aria-label="Tutup pesan error" class="p-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer">✕</button>
+    </div>
+
     <!-- Filter & Search Controls -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
       <div class="relative w-full sm:w-80">
@@ -108,15 +117,10 @@
                 </span>
               </td>
               <td class="p-4">
-                <div class="flex items-center gap-2.5">
-                  <span aria-hidden="true" class="text-lg">{{ v.vehicle_type === 'MOTOR' ? '🛵' : '🚗' }}</span>
-                  <div>
-                    <p class="font-bold text-slate-900">{{ v.name }}</p>
-                    <p class="text-[10px] text-slate-600 font-medium">
-                      {{ v.vehicle_type === 'MOTOR' ? 'Sepeda Motor' : 'Mobil Operasional' }}
-                    </p>
-                  </div>
-                </div>
+                <p class="font-bold text-slate-900">{{ v.name }}</p>
+                <p class="text-[10px] text-slate-600 font-medium">
+                  {{ v.vehicle_type === 'MOTOR' ? 'Sepeda Motor' : 'Mobil Operasional' }}
+                </p>
               </td>
               <td class="p-4 font-mono font-bold text-slate-800 tracking-wider">
                 {{ v.plate_number }}
@@ -192,15 +196,12 @@
         class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3"
       >
         <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span aria-hidden="true" class="text-xl shrink-0">{{ v.vehicle_type === 'MOTOR' ? '🛵' : '🚗' }}</span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[10px] text-slate-800">{{ v.code }}</span>
-                <span class="font-mono font-bold text-xs text-indigo-700">{{ v.plate_number }}</span>
-              </div>
-              <p class="font-bold text-sm text-slate-900 mt-0.5 truncate">{{ v.name }}</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[10px] text-slate-800">{{ v.code }}</span>
+              <span class="font-mono font-bold text-xs text-indigo-700">{{ v.plate_number }}</span>
             </div>
+            <p class="font-bold text-sm text-slate-900 mt-0.5 truncate">{{ v.name }}</p>
           </div>
           <span
             class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
@@ -262,6 +263,9 @@
         </div>
 
         <form @submit.prevent="saveVehicle" class="space-y-3 text-xs">
+          <div v-if="modalError" role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
+            {{ modalError }}
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="veh-code" class="block font-bold text-slate-700 mb-1">Kode Kendaraan *</label>
@@ -373,6 +377,8 @@ import api from '../../api/client';
 
 const isLoading = ref(true);
 const isSaving = ref(false);
+const pageError = ref('');
+const modalError = ref('');
 const vehicles = ref([]);
 const edpUsers = ref([]);
 const searchQuery = ref('');
@@ -420,6 +426,7 @@ const filteredVehicles = computed(() => {
 
 async function fetchData() {
   isLoading.value = true;
+  pageError.value = '';
   try {
     const [vehRes, userRes] = await Promise.all([
       api.get('/master/vehicles'),
@@ -427,8 +434,8 @@ async function fetchData() {
     ]);
     vehicles.value = vehRes.data.data || [];
     edpUsers.value = userRes.data.data || [];
-  } catch (e) {
-    // handled
+  } catch (err) {
+    pageError.value = err.response?.data?.message || 'Gagal memuat data kendaraan.';
   } finally {
     isLoading.value = false;
   }
@@ -436,6 +443,7 @@ async function fetchData() {
 
 function openCreateModal() {
   lastFocusedElement = document.activeElement;
+  modalError.value = '';
   isEditing.value = false;
   editingVehicleId.value = null;
   modalForm.code = '';
@@ -450,6 +458,7 @@ function openCreateModal() {
 
 function openEditModal(v) {
   lastFocusedElement = document.activeElement;
+  modalError.value = '';
   isEditing.value = true;
   editingVehicleId.value = v.id;
   modalForm.code = v.code;
@@ -464,6 +473,7 @@ function openEditModal(v) {
 
 async function saveVehicle() {
   isSaving.value = true;
+  modalError.value = '';
   try {
     if (isEditing.value) {
       await api.put(`/master/vehicles/${editingVehicleId.value}`, modalForm);
@@ -473,20 +483,20 @@ async function saveVehicle() {
     closeModal();
     await fetchData();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal menyimpan kendaraan.');
+    modalError.value = err.response?.data?.message || 'Gagal menyimpan kendaraan.';
   } finally {
     isSaving.value = false;
   }
 }
 
 async function confirmDelete(v) {
-  if (confirm(`Yakin ingin menghapus kendaraan ${v.name} (${v.plate_number})?`)) {
-    try {
-      await api.delete(`/master/vehicles/${v.id}`);
-      await fetchData();
-    } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menghapus kendaraan.');
-    }
+  if (!confirm(`Yakin ingin menghapus kendaraan ${v.name} (${v.plate_number})?`)) return;
+  pageError.value = '';
+  try {
+    await api.delete(`/master/vehicles/${v.id}`);
+    await fetchData();
+  } catch (err) {
+    pageError.value = err.response?.data?.message || 'Gagal menghapus kendaraan.';
   }
 }
 

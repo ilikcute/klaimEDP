@@ -9,11 +9,31 @@
     </div>
   </div>
 
-  <div v-else-if="!claim" class="py-20 text-center text-slate-500">
+  <div v-else-if="loadError" role="alert" class="py-12 px-4 max-w-md mx-auto text-center space-y-3">
+    <p class="text-sm font-bold text-rose-700">{{ loadError }}</p>
+    <div class="flex items-center justify-center gap-2">
+      <router-link to="/claims" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition">
+        ← Daftar Klaim
+      </router-link>
+      <button type="button" @click="fetchClaim" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+        Coba Lagi
+      </button>
+    </div>
+  </div>
+
+  <div v-else-if="!claim" class="py-20 text-center text-slate-600 text-sm">
     Klaim tidak ditemukan.
   </div>
 
   <div v-else class="space-y-6" :class="{ 'pb-20 sm:pb-0': allowedActions.length > 0 }">
+    <div
+      v-if="actionError"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-3"
+    >
+      <span>{{ actionError }}</span>
+      <button type="button" @click="actionError = ''" aria-label="Tutup pesan error" class="p-1 text-rose-700 hover:text-rose-900 font-bold cursor-pointer">✕</button>
+    </div>
     <!-- Top Action & Navigation Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
@@ -156,7 +176,9 @@
 
     <!-- Alert if need revision -->
     <div v-if="claim.current_state === 'NEED_REVISION'" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
-      <span class="text-lg">⚠️</span>
+      <svg aria-hidden="true" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
       <div>
         <p class="font-bold">Klaim memerlukan perbaikan / revisi dari Anda.</p>
         <p class="mt-0.5 text-amber-800">
@@ -173,10 +195,16 @@
     >
       <div class="flex items-start sm:items-center gap-3">
         <div
-          class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm shrink-0"
+          aria-hidden="true"
+          class="w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0"
           :class="allowedActions.length > 0 ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-200 text-slate-600'"
         >
-          {{ allowedActions.length > 0 ? '⚡' : 'ℹ️' }}
+          <svg v-if="allowedActions.length > 0" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
         </div>
         <div>
           <p class="font-bold">
@@ -199,6 +227,76 @@
         <span class="text-[11px] font-bold px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 inline-block shadow-2xs">
           Menunggu: {{ getExpectedActorRole(claim.current_state) }}
         </span>
+      </div>
+    </div>
+
+    <!-- Fraud Detection & GPS Cross-Check Panel -->
+    <div
+      v-if="fraudAnalysis && (fraudAnalysis.alerts?.length > 0 || fraudAnalysis.gps_checks?.length > 0)"
+      class="bg-white rounded-2xl p-4 sm:p-5 border shadow-xs space-y-3"
+      :class="fraudAnalysis.risk_level === 'HIGH' ? 'border-rose-300 bg-rose-50/30' : fraudAnalysis.risk_level === 'MEDIUM' ? 'border-amber-300 bg-amber-50/30' : 'border-emerald-200'"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">
+            Deteksi Fraud &amp; Validasi GPS
+          </h2>
+          <p class="text-[11px] text-slate-600">
+            Pengecekan otomatis duplikat foto/nota, anomali odometer BBM, dan radius SPBU terdaftar.
+          </p>
+        </div>
+        <span
+          class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide border"
+          :class="{
+            'bg-rose-100 text-rose-800 border-rose-300': fraudAnalysis.risk_level === 'HIGH',
+            'bg-amber-100 text-amber-900 border-amber-300': fraudAnalysis.risk_level === 'MEDIUM',
+            'bg-sky-50 text-sky-800 border-sky-200': fraudAnalysis.risk_level === 'LOW',
+            'bg-emerald-50 text-emerald-800 border-emerald-200': fraudAnalysis.risk_level === 'NONE',
+          }"
+        >
+          {{ fraudAnalysis.risk_level === 'NONE' ? 'Terverifikasi Aman' : `Risiko ${fraudAnalysis.risk_level} (Skor ${fraudAnalysis.score})` }}
+        </span>
+      </div>
+
+      <div v-if="fraudAnalysis.alerts?.length > 0" class="space-y-2">
+        <div
+          v-for="(alert, idx) in fraudAnalysis.alerts"
+          :key="idx"
+          class="p-3 rounded-xl border text-xs flex items-start justify-between gap-3"
+          :class="alert.severity === 'HIGH' ? 'bg-rose-50 border-rose-200 text-rose-900' : alert.severity === 'MEDIUM' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700'"
+        >
+          <div>
+            <p class="font-bold">{{ alert.title }}</p>
+            <p class="text-[11px] mt-0.5 opacity-90">{{ alert.detail }}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 bg-white/80 border border-current/20">
+            {{ alert.severity }}
+          </span>
+        </div>
+      </div>
+
+      <div v-if="fraudAnalysis.gps_checks?.length > 0" class="pt-2 border-t border-slate-200/70 space-y-1.5">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Cross-Check GPS SPBU</p>
+        <div
+          v-for="gps in fraudAnalysis.gps_checks"
+          :key="gps.document_id"
+          class="flex flex-wrap items-center justify-between gap-2 text-[11px] p-2 rounded-lg bg-slate-50 border border-slate-200/70"
+        >
+          <span class="font-medium text-slate-700 truncate">
+            {{ gps.filename }} —
+            <span v-if="gps.spbu_available" class="font-mono">
+              {{ gps.nearest_spbu }} ({{ gps.distance_meters >= 1000 ? (gps.distance_meters / 1000).toFixed(2) + ' km' : Math.round(gps.distance_meters) + ' m' }})
+            </span>
+            <span v-else class="text-slate-500">Belum ada SPBU terdaftar</span>
+          </span>
+          <span
+            v-if="gps.spbu_available"
+            class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+            :class="gps.within_radius ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'"
+          >
+            {{ gps.within_radius ? 'Dalam Radius SPBU' : 'Di Luar Radius' }}
+          </span>
+        </div>
       </div>
     </div>
 
@@ -238,8 +336,8 @@
         <!-- BBM Details Card if BBM -->
         <div v-if="claim.claim_type === 'BBM' && claim.bbm_detail" class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-              <span aria-hidden="true">⛽</span> Analisa Konsumsi Bahan Bakar (BBM)
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Analisa Konsumsi Bahan Bakar (BBM)
             </h2>
             <span
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
@@ -401,8 +499,7 @@
                   {{ (doc.file_size / 1024).toFixed(0) }} KB • {{ doc.document_type }}
                 </p>
                 <p v-if="doc.latitude && doc.longitude" class="text-[10px] text-emerald-700 font-mono mt-1 flex flex-wrap items-center gap-1 font-bold">
-                  <span aria-hidden="true">📍</span>
-                  <span>{{ Number(doc.latitude).toFixed(6) }}, {{ Number(doc.longitude).toFixed(6) }}</span>
+                  <span>GPS: {{ Number(doc.latitude).toFixed(6) }}, {{ Number(doc.longitude).toFixed(6) }}</span>
                   <a
                     :href="'https://www.google.com/maps?q=' + doc.latitude + ',' + doc.longitude"
                     target="_blank"
@@ -444,8 +541,8 @@
         <!-- Payment Information Card if available -->
         <div v-if="claim.payment" class="bg-white rounded-3xl p-4 sm:p-6 border border-emerald-200/80 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-              <span aria-hidden="true">💳</span> Bukti Pembayaran Reimbursement
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Bukti Pembayaran Reimbursement
             </h2>
             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
               {{ claim.payment.status }}
@@ -484,6 +581,7 @@
         <WorkflowTimeline
           :current-state="claim.current_state"
           :histories="claim.status_histories"
+          :audit-events="claim.audit_events || []"
         />
       </div>
     </div>
@@ -504,7 +602,6 @@
       @click="scrollToActions"
       class="sm:hidden fixed bottom-20 right-4 z-30 min-h-[44px] px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 flex items-center gap-1.5 cursor-pointer"
     >
-      <span aria-hidden="true">⚡</span>
       <span>Aksi ({{ allowedActions.length }}) ↑</span>
     </button>
   </div>
@@ -526,7 +623,10 @@ const authStore = useAuthStore();
 
 const claim = ref(null);
 const loading = ref(true);
+const loadError = ref('');
+const actionError = ref('');
 const allowedActions = ref([]);
+const fraudAnalysis = ref(null);
 const activeSla = ref(null);
 
 const showActionModal = ref(false);
@@ -550,24 +650,33 @@ const isEditable = computed(() => {
 
 async function fetchClaim() {
   loading.value = true;
+  loadError.value = '';
   try {
     const res = await api.get(`/claims/${route.params.id}`);
     claim.value = res.data.data;
     allowedActions.value = res.data.data.allowed_actions || [];
+    fraudAnalysis.value = res.data.data.fraud_analysis || null;
     activeSla.value = res.data.data.sla_instances?.find((s) => !s.completed_at) || null;
   } catch (err) {
-    // ignore
+    loadError.value = err.response?.data?.message || 'Gagal memuat detail klaim. Periksa koneksi lalu coba lagi.';
   } finally {
     loading.value = false;
   }
 }
 
+function showActionError(msg) {
+  actionError.value = msg;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function openActionModal(action) {
+  actionError.value = '';
   activeModalAction.value = action;
   showActionModal.value = true;
 }
 
 async function executeWorkflowAction(payload) {
+  actionError.value = '';
   try {
     const action = payload.action;
     let endpoint = `/claims/${claim.value.id}/`;
@@ -601,23 +710,27 @@ async function executeWorkflowAction(payload) {
     showActionModal.value = false;
     await fetchClaim();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal memproses aksi workflow.');
+    showActionModal.value = false;
+    showActionError(err.response?.data?.message || 'Gagal memproses aksi workflow.');
   }
 }
 
 async function executePayment(paymentData) {
+  actionError.value = '';
   try {
     await api.post(`/claims/${claim.value.id}/payment`, paymentData);
     showPaymentModal.value = false;
     await fetchClaim();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal memproses pembayaran.');
+    showPaymentModal.value = false;
+    showActionError(err.response?.data?.message || 'Gagal memproses pembayaran.');
   }
 }
 
 async function saveNewReceipt() {
+  actionError.value = '';
   if (!newReceipt.merchant || !newReceipt.amount || !newReceipt.transaction_date) {
-    alert('Mohon lengkapi merchant, nominal, dan tanggal.');
+    showActionError('Mohon lengkapi merchant, nominal, dan tanggal.');
     return;
   }
   try {
@@ -627,23 +740,25 @@ async function saveNewReceipt() {
     newReceipt.amount = null;
     await fetchClaim();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal menambah nota.');
+    showActionError(err.response?.data?.message || 'Gagal menambah nota.');
   }
 }
 
 async function deleteReceipt(receiptId) {
   if (!confirm('Hapus nota ini?')) return;
+  actionError.value = '';
   try {
     await api.delete(`/claims/${claim.value.id}/receipts/${receiptId}`);
     await fetchClaim();
   } catch (err) {
-    alert('Gagal menghapus nota.');
+    showActionError(err.response?.data?.message || 'Gagal menghapus nota.');
   }
 }
 
 async function uploadDocument(e) {
   const file = e.target.files[0];
   if (!file) return;
+  actionError.value = '';
 
   const formData = new FormData();
   formData.append('file', file);
@@ -655,25 +770,27 @@ async function uploadDocument(e) {
     });
     await fetchClaim();
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal mengunggah dokumen.');
+    showActionError(err.response?.data?.message || 'Gagal mengunggah dokumen.');
   }
 }
 
 async function deleteDocument(docId) {
   if (!confirm('Hapus dokumen ini?')) return;
+  actionError.value = '';
   try {
     await api.delete(`/documents/${docId}`);
     await fetchClaim();
   } catch (err) {
-    alert('Gagal menghapus dokumen.');
+    showActionError(err.response?.data?.message || 'Gagal menghapus dokumen.');
   }
 }
 
 async function downloadDoc(doc) {
+  actionError.value = '';
   try {
     await downloadAuthenticatedFile(`/documents/${doc.id}/download`, doc.original_filename || `dokumen-${doc.id}`);
   } catch (err) {
-    alert(err.response?.data?.message || 'Gagal mengunduh dokumen.');
+    showActionError(err.response?.data?.message || 'Gagal mengunduh dokumen.');
   }
 }
 

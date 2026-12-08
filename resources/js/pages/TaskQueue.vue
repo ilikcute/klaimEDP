@@ -10,6 +10,21 @@
       </p>
     </div>
 
+    <div
+      v-if="errorMessage"
+      role="alert"
+      class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <span>{{ errorMessage }}</span>
+      <button
+        type="button"
+        @click="fetchTasks"
+        class="min-h-[40px] sm:min-h-0 px-3.5 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs transition self-start sm:self-auto cursor-pointer"
+      >
+        Coba Lagi
+      </button>
+    </div>
+
     <!-- Task List -->
     <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden p-4 sm:p-6 space-y-4">
       <div v-if="loading" class="py-12 text-center text-slate-600 text-xs">
@@ -76,14 +91,16 @@ import StatusBadge from '../components/Common/StatusBadge.vue';
 const authStore = useAuthStore();
 const tasks = ref([]);
 const loading = ref(true);
+const errorMessage = ref('');
 
 async function fetchTasks() {
   loading.value = true;
+  errorMessage.value = '';
   try {
     const res = await api.get('/dashboard');
     tasks.value = res.data.data.pending_tasks || [];
-  } catch (e) {
-    // ignore
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Gagal memuat antrean tugas. Periksa koneksi lalu coba lagi.';
   } finally {
     loading.value = false;
   }

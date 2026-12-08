@@ -60,6 +60,8 @@ class UserController extends Controller
                 'email' => $u->email,
                 'nik' => $u->nik,
                 'wilayah' => $u->wilayah,
+                'phone' => $u->phone,
+                'telegram_chat_id' => $u->telegram_chat_id,
                 'is_active' => $u->is_active,
                 'roles' => $u->roles->map(fn($r) => [
                     'id' => $r->id,
@@ -92,6 +94,8 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'nik' => 'nullable|string|max:50|unique:users,nik',
             'wilayah' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:30',
+            'telegram_chat_id' => 'nullable|string|max:64',
             'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
             'is_active' => 'boolean',
             'role' => 'required|string|exists:roles,name',
@@ -108,6 +112,8 @@ class UserController extends Controller
             'email' => strtolower($validated['email']),
             'nik' => !empty($validated['nik']) ? $validated['nik'] : null,
             'wilayah' => !empty($validated['wilayah']) ? $validated['wilayah'] : null,
+            'phone' => !empty($validated['phone']) ? trim($validated['phone']) : null,
+            'telegram_chat_id' => !empty($validated['telegram_chat_id']) ? trim($validated['telegram_chat_id']) : null,
             'password' => Hash::make($validated['password']),
             'is_active' => $validated['is_active'] ?? true,
         ]);
@@ -160,6 +166,8 @@ class UserController extends Controller
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'nik' => ['nullable', 'string', 'max:50', Rule::unique('users', 'nik')->ignore($user->id)],
             'wilayah' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:30',
+            'telegram_chat_id' => 'nullable|string|max:64',
             'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
             'is_active' => 'boolean',
             'role' => 'sometimes|required|string|exists:roles,name',
@@ -183,6 +191,8 @@ class UserController extends Controller
         if (isset($validated['email'])) $updateData['email'] = strtolower($validated['email']);
         if (array_key_exists('nik', $validated)) $updateData['nik'] = !empty($validated['nik']) ? $validated['nik'] : null;
         if (array_key_exists('wilayah', $validated)) $updateData['wilayah'] = !empty($validated['wilayah']) ? $validated['wilayah'] : null;
+        if (array_key_exists('phone', $validated)) $updateData['phone'] = !empty($validated['phone']) ? trim($validated['phone']) : null;
+        if (array_key_exists('telegram_chat_id', $validated)) $updateData['telegram_chat_id'] = !empty($validated['telegram_chat_id']) ? trim($validated['telegram_chat_id']) : null;
         if (!empty($validated['password'])) $updateData['password'] = Hash::make($validated['password']);
         if (isset($validated['is_active'])) $updateData['is_active'] = $validated['is_active'];
 
@@ -331,6 +341,8 @@ class UserController extends Controller
             'email' => $user->email,
             'nik' => $user->nik,
             'wilayah' => $user->wilayah,
+            'phone' => $user->phone,
+            'telegram_chat_id' => $user->telegram_chat_id,
             'is_active' => $user->is_active,
             'roles' => $user->roles->map(fn($r) => [
                 'id' => $r->id,

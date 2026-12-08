@@ -8,6 +8,8 @@ use App\Models\Claim;
 use App\Models\ClaimDocument;
 use App\Models\ClaimReceipt;
 use App\Services\AuditService;
+use App\Services\FraudDetectionService;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -22,7 +24,10 @@ class DocumentController extends Controller
         'application/pdf',
     ];
 
-    public function __construct(protected AuditService $auditService) {}
+    public function __construct(
+        protected AuditService $auditService,
+        protected FraudDetectionService $fraudDetectionService
+    ) {}
 
     public function index(Request $request, Claim $claim): JsonResponse
     {
@@ -60,6 +65,7 @@ class DocumentController extends Controller
             'gps_accuracy_meters' => 'nullable|numeric',
             'captured_at' => 'nullable|date',
             'location_address' => 'nullable|string|max:255',
+            'original_checksum_sha256' => ['nullable', 'string', 'size:64', 'regex:/^[a-fA-F0-9]{64}$/'],
         ]);
 
         if (!empty($validated['claim_receipt_id'])) {
@@ -88,6 +94,10 @@ class DocumentController extends Controller
         $docType = DocumentType::tryFrom($validated['document_type']) ?? DocumentType::SUPPORTING_DOC;
         $safeFilename = str_replace(['"', "\r", "\n", '/', '\\'], '_', basename($file->getClientOriginalName()));
 
+        $originalSha256 = !empty($validated['original_checksum_sha256'])
+            ? strtolower($validated['original_checksum_sha256'])
+            : $sha256;
+
         $doc = $claim->documents()->create([
             'claim_receipt_id' => $validated['claim_receipt_id'] ?? null,
             'document_type' => $docType,
@@ -98,6 +108,7 @@ class DocumentController extends Controller
             'mime_type' => $detectedMime,
             'file_size' => $file->getSize(),
             'checksum_sha256' => $sha256,
+            'original_checksum_sha256' => $originalSha256,
             'latitude' => $validated['latitude'] ?? null,
             'longitude' => $validated['longitude'] ?? null,
             'gps_accuracy_meters' => $validated['gps_accuracy_meters'] ?? null,
@@ -106,6 +117,22 @@ class DocumentController extends Controller
             'uploaded_by' => $user->id,
             'received_at' => now(),
         ]);
+
+        $duplicateMatches = $this->fraudDetectionService->findDuplicateDocumentMatches($sha256, $originalSha256, $claim->id);
+        $fraudWarnings = [];
+        if (!empty($duplicateMatches)) {
+            $claimNumbers = collect($duplicateMatches)->pluck('claim_number')->unique()->values()->all();
+            $fraudWarnings[] = [
+                'code' => 'DUPLICATE_DOCUMENT_HASH',
+                'severity' => 'HIGH',
+                'message' => 'Foto kuitansi identik terdeteksi pada klaim lain: ' . implode(', ', $claimNumbers),
+                'matched_claims' => $duplicateMatches,
+            ];
+            $this->auditService->log($user, 'DUPLICATE_DOCUMENT_DETECTED', ClaimDocument::class, $doc->id, null, [
+                'claim_id' => $claim->id,
+                'matched_claims' => $claimNumbers,
+            ]);
+        }
 
         $this->auditService->log($user, 'DOCUMENT_UPLOADED', ClaimDocument::class, $doc->id, null, [
             'filename' => $doc->original_filename,
@@ -116,6 +143,7 @@ class DocumentController extends Controller
             'success' => true,
             'message' => 'Dokumen berhasil diunggah.',
             'data' => $doc->load('uploader'),
+            'fraud_warnings' => $fraudWarnings,
         ], 201);
     }
 
@@ -138,7 +166,10 @@ class DocumentController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
-        if (!Storage::disk($document->storage_disk)->exists($document->storage_path)) {
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk($document->storage_disk);
+
+        if (!$disk->exists($document->storage_path)) {
             return response()->json(['success' => false, 'message' => 'File tidak ditemukan di storage.'], 404);
         }
 
@@ -153,12 +184,12 @@ class DocumentController extends Controller
         ];
 
         if ($disposition === 'attachment') {
-            return Storage::disk($document->storage_disk)->download($document->storage_path, $safeFilename, $headers);
+            return $disk->download($document->storage_path, $safeFilename, $headers);
         }
 
         $headers['Content-Disposition'] = 'inline; filename="' . $safeFilename . '"';
 
-        return Storage::disk($document->storage_disk)->response($document->storage_path, $safeFilename, $headers);
+        return $disk->response($document->storage_path, $safeFilename, $headers);
     }
 
     public function destroy(Request $request, ClaimDocument $document): JsonResponse
