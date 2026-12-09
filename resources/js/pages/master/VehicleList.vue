@@ -98,6 +98,7 @@
               <th class="p-4">Nama Kendaraan &amp; Tipe</th>
               <th class="p-4">Nomor Polisi</th>
               <th class="p-4">EDP Lapangan Terhubung</th>
+              <th class="p-4 text-right">KM Awal</th>
               <th class="p-4 text-center">Standar Rasio</th>
               <th class="p-4 text-center">Status</th>
               <th class="p-4 text-center">Aksi</th>
@@ -105,10 +106,10 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="isLoading">
-              <td colspan="7" class="p-8 text-center text-slate-600">Memuat data armada kendaraan...</td>
+              <td colspan="8" class="p-8 text-center text-slate-600">Memuat data armada kendaraan...</td>
             </tr>
             <tr v-else-if="filteredVehicles.length === 0">
-              <td colspan="7" class="p-8 text-center text-slate-600">Belum ada data kendaraan dinas terdaftar.</td>
+              <td colspan="8" class="p-8 text-center text-slate-600">Belum ada data kendaraan dinas terdaftar.</td>
             </tr>
             <tr v-for="v in filteredVehicles" :key="v.id" class="hover:bg-slate-50 transition">
               <td class="p-4 font-mono font-bold text-slate-900">
@@ -138,6 +139,9 @@
                 <span v-else class="text-slate-600 italic text-[11px] bg-slate-100 px-2 py-0.5 rounded-full">
                   Pool Umum (Bebas Dipakai)
                 </span>
+              </td>
+              <td class="p-4 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                {{ v.initial_odometer_km != null ? `${formatNumber(v.initial_odometer_km)} KM` : '-' }}
               </td>
               <td class="p-4 text-center font-mono font-bold text-indigo-700">
                 {{ v.vehicle_type === 'MOTOR' ? '40 KM/L' : '13 KM/L' }}
@@ -218,8 +222,11 @@
             <p v-else class="text-slate-600 italic">Pool Umum</p>
           </div>
           <div class="text-right shrink-0">
-            <p class="text-[10px] text-slate-600">Standar Rasio</p>
-            <p class="font-mono font-bold text-indigo-700">{{ v.vehicle_type === 'MOTOR' ? '40 KM/L' : '13 KM/L' }}</p>
+            <p class="text-[10px] text-slate-600">KM Awal / Rasio</p>
+            <p class="font-mono font-bold text-slate-900">
+              {{ v.initial_odometer_km != null ? `${formatNumber(v.initial_odometer_km)} KM` : '-' }}
+              <span class="text-indigo-700">• {{ v.vehicle_type === 'MOTOR' ? '40' : '13' }} KM/L</span>
+            </p>
           </div>
         </div>
 
@@ -306,16 +313,31 @@
             />
           </div>
 
-          <div>
-            <label for="veh-plate" class="block font-bold text-slate-700 mb-1">Nomor Polisi (Plat) *</label>
-            <input
-              id="veh-plate"
-              v-model="modalForm.plate_number"
-              type="text"
-              required
-              placeholder="Contoh: B 5678 EDP"
-              class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 uppercase font-mono tracking-wider"
-            />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="veh-plate" class="block font-bold text-slate-700 mb-1">Nomor Polisi (Plat) *</label>
+              <input
+                id="veh-plate"
+                v-model="modalForm.plate_number"
+                type="text"
+                required
+                placeholder="Contoh: B 5678 EDP"
+                class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 uppercase font-mono tracking-wider"
+              />
+            </div>
+
+            <div>
+              <label for="veh-initial-odo" class="block font-bold text-slate-700 mb-1">KM Awal (Odometer)</label>
+              <input
+                id="veh-initial-odo"
+                v-model.number="modalForm.initial_odometer_km"
+                type="number"
+                step="0.1"
+                min="0"
+                placeholder="Contoh: 27527"
+                class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono"
+              />
+            </div>
           </div>
 
           <div>
@@ -404,8 +426,13 @@ const modalForm = reactive({
   vehicle_type: 'MOTOR',
   plate_number: '',
   assigned_user_id: null,
+  initial_odometer_km: null,
   is_active: true,
 });
+
+function formatNumber(num) {
+  return new Intl.NumberFormat('id-ID').format(num || 0);
+}
 
 const filteredVehicles = computed(() => {
   return vehicles.value.filter(v => {
@@ -451,6 +478,7 @@ function openCreateModal() {
   modalForm.vehicle_type = 'MOTOR';
   modalForm.plate_number = '';
   modalForm.assigned_user_id = null;
+  modalForm.initial_odometer_km = null;
   modalForm.is_active = true;
   showModal.value = true;
   nextTick(() => codeInputRef.value?.focus());
@@ -466,6 +494,7 @@ function openEditModal(v) {
   modalForm.vehicle_type = v.vehicle_type;
   modalForm.plate_number = v.plate_number;
   modalForm.assigned_user_id = v.assigned_user_id;
+  modalForm.initial_odometer_km = v.initial_odometer_km != null ? Number(v.initial_odometer_km) : null;
   modalForm.is_active = Boolean(v.is_active);
   showModal.value = true;
   nextTick(() => codeInputRef.value?.focus());
@@ -474,11 +503,15 @@ function openEditModal(v) {
 async function saveVehicle() {
   isSaving.value = true;
   modalError.value = '';
+  const payload = {
+    ...modalForm,
+    initial_odometer_km: modalForm.initial_odometer_km === '' ? null : modalForm.initial_odometer_km,
+  };
   try {
     if (isEditing.value) {
-      await api.put(`/master/vehicles/${editingVehicleId.value}`, modalForm);
+      await api.put(`/master/vehicles/${editingVehicleId.value}`, payload);
     } else {
-      await api.post('/master/vehicles', modalForm);
+      await api.post('/master/vehicles', payload);
     }
     closeModal();
     await fetchData();

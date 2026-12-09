@@ -17,6 +17,7 @@ class Vehicle extends Model
         'vehicle_type',
         'plate_number',
         'assigned_user_id',
+        'initial_odometer_km',
         'is_active',
     ];
 
@@ -24,6 +25,7 @@ class Vehicle extends Model
         'vehicle_type' => VehicleType::class,
         'is_active' => 'boolean',
         'assigned_user_id' => 'integer',
+        'initial_odometer_km' => 'float',
     ];
 
     public function assignedUser()

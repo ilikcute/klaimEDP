@@ -72,7 +72,9 @@ class BbmController extends Controller
         $vehicles = $vehicles
             ->map(function ($vehicle) use ($latestOdometers) {
                 $lastBbm = $latestOdometers->get($vehicle->id);
-                $vehicle->last_odometer_km = $lastBbm ? (float) $lastBbm->current_odometer_km : null;
+                $vehicle->last_odometer_km = $lastBbm
+                    ? (float) $lastBbm->current_odometer_km
+                    : ($vehicle->initial_odometer_km !== null ? (float) $vehicle->initial_odometer_km : null);
 
                 return $vehicle;
             });

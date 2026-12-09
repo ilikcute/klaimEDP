@@ -60,6 +60,7 @@ class VehicleController extends Controller
             'vehicle_type' => ['required', Rule::in(['MOTOR', 'CAR'])],
             'plate_number' => 'required|string|max:20',
             'assigned_user_id' => 'nullable|exists:users,id',
+            'initial_odometer_km' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
         ]);
 
@@ -69,6 +70,7 @@ class VehicleController extends Controller
             'vehicle_type' => $validated['vehicle_type'],
             'plate_number' => strtoupper($validated['plate_number']),
             'assigned_user_id' => $validated['assigned_user_id'] ?? null,
+            'initial_odometer_km' => $validated['initial_odometer_km'] ?? null,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -99,6 +101,7 @@ class VehicleController extends Controller
             'vehicle_type' => ['sometimes', 'required', Rule::in(['MOTOR', 'CAR'])],
             'plate_number' => 'sometimes|required|string|max:20',
             'assigned_user_id' => 'nullable|exists:users,id',
+            'initial_odometer_km' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
         ]);
 

@@ -19,7 +19,12 @@ class BbmService
             ->latest('id')
             ->first();
 
-        return $latest ? (float) $latest->current_odometer_km : null;
+        if ($latest) {
+            return (float) $latest->current_odometer_km;
+        }
+
+        $initial = Vehicle::whereKey($vehicleId)->value('initial_odometer_km');
+        return $initial !== null ? (float) $initial : null;
     }
 
     public function calculateAndAttach(

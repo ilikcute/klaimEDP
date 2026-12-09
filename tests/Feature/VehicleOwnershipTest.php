@@ -106,4 +106,42 @@ class VehicleOwnershipTest extends TestCase
         $this->actingAs($fandi)->putJson("/api/claims/{$claimId}/bbm", $update)->assertStatus(403);
         $this->actingAs($admin)->putJson("/api/claims/{$claimId}/bbm", $update)->assertOk();
     }
+
+    public function test_initial_odometer_is_used_before_first_claim_and_advances_after_claim(): void
+    {
+        $fandi = User::where('email', 'fandi@indomaret.co.id')->firstOrFail();
+        $admin = User::where('email', 'admin@indomaret.co.id')->firstOrFail();
+        $vehicle = Vehicle::where('code', 'MTR-01')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->putJson("/api/master/vehicles/{$vehicle->id}", ['initial_odometer_km' => 27527])
+            ->assertOk()
+            ->assertJsonPath('data.initial_odometer_km', 27527);
+
+        $vehRes = $this->actingAs($fandi)->getJson('/api/vehicles')->assertOk();
+        $this->assertEquals(27527.0, (float) $vehRes->json('data.0.last_odometer_km'));
+
+        // Non-admin first claim is locked server-side to initial_odometer_km (27527)
+        $claimRes = $this->actingAs($fandi)->postJson('/api/claims', [
+            'claim_type' => 'BBM',
+            'claim_date' => '2026-12-09',
+            'description' => 'Klaim BBM perdana',
+            'vehicle_id' => $vehicle->id,
+            'last_odometer_km' => 1000,
+            'current_odometer_km' => 27650,
+            'distance_km' => 26650,
+            'fuel_liter' => 3.0,
+        ])->assertStatus(201);
+
+        $this->assertDatabaseHas('claim_bbm_details', [
+            'claim_id' => $claimRes->json('data.id'),
+            'last_odometer_km' => 27527.00,
+            'current_odometer_km' => 27650.00,
+            'distance_km' => 123.00,
+        ]);
+
+        // Subsequent vehicle lookup advances to latest claim's current_odometer_km (27650)
+        $nextVehRes = $this->actingAs($fandi)->getJson('/api/vehicles')->assertOk();
+        $this->assertEquals(27650.0, (float) $nextVehRes->json('data.0.last_odometer_km'));
+    }
 }
